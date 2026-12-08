@@ -120,7 +120,7 @@ def main(args):
         if parameter.requires_grad
     ]
 
-    criterion = nn.L1Loss()
+    criterion = nn.L1Loss() if args.loss == "l1" else nn.MSELoss()
 
     optimizer = torch.optim.Adam(
         trainable_parameters,
@@ -232,6 +232,8 @@ if __name__ == "__main__":
     parser.add_argument("--batch-size", type=int, default=8)
     parser.add_argument("--learning-rate", type=float, default=0.001)
     parser.add_argument("--num-workers", type=int, default=0)
-
+    parser.add_argument("--loss", choices=["l1", "mse"], default="l1", help="Loss function used for training.")
     args = parser.parse_args()
     main(args)
+    
+    
