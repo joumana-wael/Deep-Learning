@@ -196,7 +196,7 @@ def main(args):
                 },
                 output_dir / "best_colorization_model.pth",
             )
-            print("  Best model saved!")
+
 
         # Save training history after every epoch.
         with open(
