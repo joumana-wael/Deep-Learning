@@ -31,3 +31,6 @@ mlflow.db
 mlruns/
 # Generated model checkpoints
 outputs/**/*.pth
+
+# Local colorization backup
+backup/
