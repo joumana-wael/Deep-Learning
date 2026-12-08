@@ -3,6 +3,7 @@ import argparse
 import csv
 import json
 from pathlib import Path
+import random
 
 import torch
 import torch.nn as nn
@@ -35,25 +36,37 @@ def train_one_epoch(model, loader, criterion, optimizer, device):
     return total_loss / len(loader.dataset)
 
 
-def validate(model, loader, criterion, device):
+def validate(model, loader, criterion, device, measure_mae=False):
     model.eval()
-
     total_loss = 0.0
+    total_absolute_error = 0.0
+    total_values = 0
 
     with torch.no_grad():
         for grayscale, rgb in loader:
             grayscale = grayscale.to(device)
             rgb = rgb.to(device)
-
             predictions = model(grayscale)
-            loss = criterion(predictions, rgb)
 
-            total_loss += loss.item() * grayscale.size(0)
+            total_loss += criterion(predictions, rgb).item() * grayscale.size(0)
 
-    return total_loss / len(loader.dataset)
+            if measure_mae:
+                pred_01 = ((predictions + 1) / 2).clamp(0, 1)
+                rgb_01 = ((rgb + 1) / 2).clamp(0, 1)
+                total_absolute_error += (pred_01 - rgb_01).abs().sum().item()
+                total_values += rgb.numel()
+
+    metrics = {"validation_loss": total_loss / len(loader.dataset)}
+    if measure_mae:
+        metrics["validation_mae"] = total_absolute_error / total_values
+
+    return metrics
 
 
 def main(args):
+    if args.seed is not None:
+        random.seed(args.seed)
+        torch.manual_seed(args.seed)
     device = torch.device(
         "cuda" if torch.cuda.is_available() else "cpu"
     )
@@ -131,7 +144,8 @@ def main(args):
     output_dir = Path(args.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
 
-    best_validation_loss = float("inf")
+    selection_key = "validation_mae" if args.select_by_mae else "validation_loss"
+    best_score = float("inf")
     history = []
 
     print("\nStarting colorization training...\n")
@@ -146,40 +160,42 @@ def main(args):
             device
         )
 
-        validation_loss = validate(
+        validation_metrics = validate(
             model,
             validation_loader,
             criterion,
-            device
+            device,
+            measure_mae=args.select_by_mae,
         )
 
         history.append({
             "epoch": epoch + 1,
             "train_loss": train_loss,
-            "validation_loss": validation_loss
+            **validation_metrics,
         })
 
-        print(
+        message = (
             f"Epoch [{epoch + 1}/{args.epochs}] "
             f"| Train Loss: {train_loss:.4f} "
-            f"| Validation Loss: {validation_loss:.4f}"
+            f"| Validation Loss: {validation_metrics['validation_loss']:.4f}"
         )
+        if args.select_by_mae:
+            message += f" | Validation MAE: {validation_metrics['validation_mae']:.6f}"
+        print(message)
 
-        # Save the best model.
-        if validation_loss < best_validation_loss:
-            best_validation_loss = validation_loss
-
+        score = validation_metrics[selection_key]
+        if score < best_score:
+            best_score = score
             torch.save(
                 {
                     "epoch": epoch + 1,
                     "model_state_dict": model.state_dict(),
                     "optimizer_state_dict": optimizer.state_dict(),
-                    "validation_loss": validation_loss,
-                    "config": config
+                    **validation_metrics,
+                    "config": config,
                 },
-                output_dir / "best_colorization_model.pth"
+                output_dir / "best_colorization_model.pth",
             )
-
             print("  Best model saved!")
 
         # Save training history after every epoch.
@@ -189,19 +205,15 @@ def main(args):
             newline="",
             encoding="utf-8"
         ) as file:
-            writer = csv.DictWriter(
-                file,
-                fieldnames=[
-                    "epoch",
-                    "train_loss",
-                    "validation_loss"
-                ]
-            )
+            writer = csv.DictWriter(file, fieldnames=list(history[0]))
             writer.writeheader()
             writer.writerows(history)
 
     print("\nTraining completed!")
-    print(f"Best validation loss: {best_validation_loss:.4f}")
+    if args.select_by_mae:
+        print(f"Best validation MAE: {best_score:.6f}")
+    else:
+        print(f"Best validation loss: {best_score:.4f}")
     print(f"Results saved in: {output_dir}")
 
 
@@ -233,7 +245,19 @@ if __name__ == "__main__":
     parser.add_argument("--learning-rate", type=float, default=0.001)
     parser.add_argument("--num-workers", type=int, default=0)
     parser.add_argument("--loss", choices=["l1", "mse"], default="l1", help="Loss function used for training.")
+    parser.add_argument(
+        "--select-by-mae",
+        action="store_true",
+        help="Log validation MAE on [0, 1] and select the best checkpoint by MAE.",
+    )
+    parser.add_argument("--seed", type=int, default=None)
+
     args = parser.parse_args()
+
+    if args.select_by_mae or args.loss != "l1":
+        original_output = Path("outputs/colorization").resolve()
+        if Path(args.output_dir).resolve() == original_output:
+            parser.error("Use a separate --output-dir for comparison runs.")
+
     main(args)
-    
     
