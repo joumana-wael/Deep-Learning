@@ -1,6 +1,8 @@
-# Bird Species Classification — Milestone 1
+# Bird Species Classification, Colorization and Captioning — Milestones 1 and 2
 
 CSE 488 Deep Learning project using the caption-enriched CUB-200-2011 dataset. Milestone 1 covers exploratory data analysis, preprocessing, a CNN trained from scratch, ResNet-50 transfer learning, tuning, evaluation and Grad-CAM. Classification uses images and species labels; captions are prepared separately for later tasks.
+
+Milestone 2 reuses the Phase 1 ResNet-50 encoder for two new tasks — image colorization (U-Net-style decoder) and image captioning — and brings all three tasks under one CLI, `python -m src.main`, with a benchmark against published results. Sections 1–9 below cover Milestone 1; sections 10–14 cover Milestone 2. Full integration details are in [`docs/integration.md`](docs/integration.md).
 
 ## 1. Clone and set up the environment
 
@@ -21,6 +23,8 @@ python -m pip install torch torchvision --index-url https://download.pytorch.org
 python -m pip install datasets pillow numpy pandas scipy scikit-learn matplotlib seaborn tqdm mlflow pyyaml grad-cam jupyter ipykernel
 ```
 
+Alternatively, after installing PyTorch for your hardware, install everything else with `python -m pip install -r requirements.txt`.
+
 For an NVIDIA GPU, use the matching installation command from the [official PyTorch installer](https://pytorch.org/get-started/locally/) instead of the CPU command. In Colab or Kaggle, enable a GPU runtime and check the existing PyTorch installation before replacing it. Internet access is needed for the first dataset and pretrained-weight downloads.
 
  Check the selected environment:
@@ -35,16 +39,22 @@ These are dependency installation instructions, not a pinned reproduction of the
 ## 2. Repository layout
 
 ```text
-configs/                 Training and transfer-learning configurations
+configs/                 Training, transfer, colorization and captioning configurations
 data/splits/             Shared classification split CSV
 data/processed/          Processed captions and review records
-notebooks/               EDA and experiment notebooks
+docs/                    Transfer-learning notes and integration guide
+notebooks/               EDA, experiment and colorization notebooks
+src/main.py              Unified Milestone 2 CLI (all tasks + benchmark)
+src/benchmark.py         Our results vs published results
 src/data/                Splits, captions, transforms, datasets and loaders
-src/models/              Original/deeper scratch CNNs and transfer model
+src/models/              Scratch CNNs, transfer model and colorization model
 src/training/            Training, checkpoints, logging and comparisons
 src/tuning/              Configuration generation and trial execution
 src/evaluation/          Metrics, predictions, confusion matrix and Grad-CAM
-outputs/                 Histories, metrics, figures and available checkpoints
+src/inference/           Classification and colorization inference
+src/train_colorization.py, src/evaluate_colorization.py   Colorization training/evaluation
+outputs/                 Histories, metrics, figures, benchmark and available checkpoints
+test_integration.py      Offline integration tests for the CLI
 ```
 
 ## 3. Dataset and shared split
@@ -205,3 +215,90 @@ Requires the `grad-cam` package installed above. The current script uses CPU, th
 The script processes the first five validation images, all Black footed Albatross examples; the saved five cases are incorrect predictions. This is a limited qualitative subset, not a balanced survey. Additional correct cases in the report were generated separately during report verification and are not produced by this script unchanged. Highlighted background or bird regions are diagnostic observations, not proof of causal reasoning.
 
 
+## 10. Milestone 2: unified CLI
+
+All three tasks run through one entry point. It does not reimplement anything: each command runs that task's own script, and any extra option is passed through unchanged. The Milestone 1 commands above keep working.
+
+```bash
+python -m src.main {train,evaluate,predict} --task {classification,colorization,caption} [options]
+python -m src.main benchmark
+python -m src.main <command> --help
+```
+
+`--config` accepts YAML or JSON; flags given on the command line override the file. Every config sets `seed: 42`.
+
+| Command | classification | colorization | caption |
+|---|---|---|---|
+| `train` | `src.training.train` / `src.training.train_transfer` | `src.train_colorization` | `src.training.train_captioning` |
+| `evaluate` | `src.evaluation.evaluate` / `src.training.compare_models` | `src.evaluate_colorization` | `src.evaluation.evaluate_captioning` |
+| `predict` | `src.inference.classification` | `src.inference.colorization` | `src.inference.captioning` |
+
+Classification through the new CLI:
+
+```bash
+python -m src.main train    --task classification --model transfer --config configs/transfer_finetune.json --output-dir outputs/my_finetune
+python -m src.main evaluate --task classification --checkpoint outputs/scratch_cnn_v2/best_model.pth --output-dir outputs/evaluation/scratch_cnn
+python -m src.main predict  --task classification --image path/to/bird.jpg --checkpoint outputs/transfer_resnet50_finetune
+```
+
+## 11. Colorization
+
+The model uses the fine-tuned Phase 1 ResNet-50 as its encoder and a U-Net-style decoder. Training needs the fine-tuned classification run (`model_config.json` + `best_model.pth`, default `outputs/transfer_resnet50_finetune`) and the shared split, so colorization is trained and evaluated on the same 4,794 / 1,200 images as classification.
+
+```bash
+python -m src.main train    --task colorization --config configs/colorization.yaml
+python -m src.main evaluate --task colorization --config configs/colorization_eval.yaml
+python -m src.main predict  --task colorization --image path/to/bird.jpg --checkpoint outputs/colorization --output colorized.png
+```
+
+`configs/colorization.yaml` trains for 20 epochs with batch size 8, learning rate 0.001 and L1 loss, keeping the checkpoint with the best validation MAE. Prediction needs only the colorization checkpoint and writes a 224 × 224 RGB image.
+
+Results on the 1,200-image validation split (`outputs/colorization_l1_vs_mse/l1_vs_mse_metrics.csv`):
+
+| Model | PSNR (dB) ↑ | MAE ↓ |
+|---|---:|---:|
+| Grayscale copy (baseline) | 21.63 | 0.0434 |
+| L1 loss | 23.97 | 0.0346 |
+| MSE loss | 23.96 | 0.0360 |
+
+Training histories and per-run metrics are in `outputs/colorization/` and `outputs/colorization_l1_vs_mse/`, with sample image grids and the Kaggle notebooks in `notebooks/`.
+
+## 12. Captioning
+
+Captioning connects the frozen Phase 1 encoder to a language decoder trained on the captions in `data/processed/captions_official_train.jsonl`. The CLI already routes `--task caption` and reports "not implemented yet" until the captioning modules are merged:
+
+```bash
+python -m src.main train    --task caption --config configs/captioning.yaml
+python -m src.main evaluate --task caption --checkpoint outputs/captioning/best_caption_model.pth --output-dir outputs/captioning
+python -m src.main predict  --task caption --image path/to/bird.jpg --checkpoint outputs/captioning
+```
+
+`configs/captioning.yaml` is a template (LSTM decoder, 20 epochs, batch size 32). The module names and the BLEU-4 / ROUGE-L output format the CLI and benchmark expect are listed in [`docs/integration.md`](docs/integration.md#contract-for-the-captioning-modules-members-3-and-4).
+
+## 13. Benchmark against published results
+
+```bash
+python -m src.main benchmark
+```
+
+Writes `outputs/benchmark/benchmark.md` and `benchmark.csv`, comparing our classification, colorization and captioning numbers with published results. Our numbers come from the shared validation split; published ones use the official CUB test set or ImageNet, often with larger inputs and longer training, so treat the comparison as a sanity check rather than a ranking. Highlights:
+
+| Task | Ours | Published |
+|---|---|---|
+| Classification, Top-1 | 74.33% (ResNet-50 fine-tuned) | 81.7–84.5% (ResNet-50 fine-tuned), 87.5% (CIN) |
+| Colorization, PSNR | 23.97 dB (L1) | 22.04 dB (Zhang et al.) – 24.98 dB (ChromaGAN) |
+| Captioning, BLEU-4 / ROUGE-L | pending caption evaluation | 42.1 / 59.6 (CUB-only captioner) |
+
+Rerun the command after new evaluations; it picks up the latest metric files.
+
+## 14. Reproducibility and tests
+
+* Every config sets `seed: 42`, and all tasks use the committed split in `data/splits/cub_classification_split.csv`.
+* `requirements.txt` lists the imported packages with minimum versions. Record your exact environment with `python -m pip freeze > environment-freeze.txt`.
+* Checkpoints (`*.pth`) are git-ignored; keep each checkpoint with its `model_config.json`, config file and history CSV.
+
+Run the offline integration tests (no dataset or weight downloads, a few seconds):
+
+```bash
+python -B -m unittest test_integration -v
+```
