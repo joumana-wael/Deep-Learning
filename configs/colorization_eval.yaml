@@ -1,0 +1,7 @@
+# python -m src.main evaluate --task colorization --config configs/colorization_eval.yaml
+checkpoint: outputs/colorization/best_colorization_model.pth
+checkpoint_dir: outputs/transfer_resnet50_finetune
+split_csv: data/splits/cub_classification_split.csv
+output_dir: outputs/colorization
+batch_size: 8
+num_workers: 0

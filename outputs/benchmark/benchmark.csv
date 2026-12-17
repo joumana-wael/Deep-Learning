@@ -1,0 +1,30 @@
+task,metric,method,value,evaluated_on,source,origin
+classification,top1,Ours: scratch (ScratchCNN),9.416666666666666,"shared validation split (1,200)",outputs/comparison/comparison_table.csv,ours
+classification,top5,Ours: scratch (ScratchCNN),26.25,"shared validation split (1,200)",outputs/comparison/comparison_table.csv,ours
+classification,macro_f1,Ours: scratch (ScratchCNN),7.758072018623352,"shared validation split (1,200)",outputs/comparison/comparison_table.csv,ours
+classification,top1,Ours: frozen (resnet50 (frozen)),58.25,"shared validation split (1,200)",outputs/comparison/comparison_table.csv,ours
+classification,top5,Ours: frozen (resnet50 (frozen)),85.75,"shared validation split (1,200)",outputs/comparison/comparison_table.csv,ours
+classification,macro_f1,Ours: frozen (resnet50 (frozen)),57.11519718170166,"shared validation split (1,200)",outputs/comparison/comparison_table.csv,ours
+classification,top1,Ours: partial (resnet50 (partial)),72.25,"shared validation split (1,200)",outputs/comparison/comparison_table.csv,ours
+classification,top5,Ours: partial (resnet50 (partial)),92.0,"shared validation split (1,200)",outputs/comparison/comparison_table.csv,ours
+classification,macro_f1,Ours: partial (resnet50 (partial)),71.37025594711304,"shared validation split (1,200)",outputs/comparison/comparison_table.csv,ours
+classification,top1,Ours: finetune (resnet50 (finetune)),74.33333333333333,"shared validation split (1,200)",outputs/comparison/comparison_table.csv,ours
+classification,top5,Ours: finetune (resnet50 (finetune)),92.5,"shared validation split (1,200)",outputs/comparison/comparison_table.csv,ours
+classification,macro_f1,Ours: finetune (resnet50 (finetune)),73.98049831390381,"shared validation split (1,200)",outputs/comparison/comparison_table.csv,ours
+colorization,psnr,Ours: Grayscale copy,21.63161039352417,"shared validation split (1,200)",outputs/colorization_l1_vs_mse/l1_vs_mse_metrics.csv,ours
+colorization,mae,Ours: Grayscale copy,0.04344988678047716,"shared validation split (1,200)",outputs/colorization_l1_vs_mse/l1_vs_mse_metrics.csv,ours
+colorization,psnr,Ours: L1,23.974008560180664,"shared validation split (1,200)",outputs/colorization_l1_vs_mse/l1_vs_mse_metrics.csv,ours
+colorization,mae,Ours: L1,0.03458667145294397,"shared validation split (1,200)",outputs/colorization_l1_vs_mse/l1_vs_mse_metrics.csv,ours
+colorization,psnr,Ours: MSE,23.96493911743164,"shared validation split (1,200)",outputs/colorization_l1_vs_mse/l1_vs_mse_metrics.csv,ours
+colorization,mae,Ours: MSE,0.03601029072759373,"shared validation split (1,200)",outputs/colorization_l1_vs_mse/l1_vs_mse_metrics.csv,ours
+classification,top1,ResNet-50 fine-tuned,84.5,CUB-200-2011 official test,"DAF-NET baseline table, arXiv:2001.02219",published
+classification,top1,ResNet-50 fine-tuned,81.7,CUB-200-2011 official test,"ICASC Table 7, arXiv:1811.07484",published
+classification,top1,ResNet-50 + SCI + CCI (CIN),87.5,CUB-200-2011 official test,"Channel Interaction Networks, arXiv:2003.05235",published
+colorization,psnr,Zhang et al. 2016,22.04,"ImageNet val, 1,000 images","ChromaGAN Table 2, arXiv:1907.09837",published
+colorization,psnr,Iizuka et al. 2016,23.69,"ImageNet val, 1,000 images","ChromaGAN Table 2, arXiv:1907.09837",published
+colorization,psnr,Larsson et al. 2016,24.93,"ImageNet val, 1,000 images","ChromaGAN Table 2, arXiv:1907.09837",published
+colorization,psnr,ChromaGAN,24.98,"ImageNet val, 1,000 images","ChromaGAN Table 2, arXiv:1907.09837",published
+caption,bleu4,Captioner trained on CUB only,42.1,CUB-200 test,"Show, Adapt and Tell supplement (Chen et al. 2017)",published
+caption,rouge_l,Captioner trained on CUB only,59.6,CUB-200 test,"Show, Adapt and Tell supplement (Chen et al. 2017)",published
+caption,bleu4,"MSCOCO pre-trained, fine-tuned on CUB",59.0,CUB-200 test,"Show, Adapt and Tell supplement (Chen et al. 2017)",published
+caption,rouge_l,"MSCOCO pre-trained, fine-tuned on CUB",69.7,CUB-200 test,"Show, Adapt and Tell supplement (Chen et al. 2017)",published

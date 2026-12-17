@@ -1,0 +1,13 @@
+# python -m src.main train --task colorization --config configs/colorization.yaml
+# Keys map to src/train_colorization.py flags (learning_rate -> --learning-rate).
+# Explicit command-line flags override these values.
+checkpoint_dir: outputs/transfer_resnet50_finetune   # Phase 1 encoder (model_config.json + best_model.pth)
+split_csv: data/splits/cub_classification_split.csv
+output_dir: outputs/colorization_run
+epochs: 20
+batch_size: 8
+learning_rate: 0.001
+loss: l1
+select_by_mae: true
+num_workers: 0
+seed: 42
