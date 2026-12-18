@@ -89,19 +89,47 @@ def colorization_results(root):
     return rows
 
 
+VALIDATION_SPLIT = "shared validation split (1,200)"
+DECODING_LABELS = {"greedy": "greedy", "beam3": "beam search, k=3", "beam5": "beam search, k=5"}
+
+
+def _caption_split(data):
+    """Our caption scores use the shared validation split; older files only say 'validation'."""
+    split = str(data.get("split", "")).strip()
+    if not split or split.lower() in ("validation", "val"):
+        return VALIDATION_SPLIT
+    return split
+
+
+def _caption_rows(model, method, entry, split, path):
+    rows = []
+    label = f"Ours: {model}" + (f", {DECODING_LABELS.get(method, method)}" if method else "")
+    for metric in ("bleu4", "rouge_l"):
+        value = _float(entry.get(metric))
+        if value is not None:
+            value = value * 100 if value <= 1 else value  # report on the 0-100 scale used in papers
+            rows.append(("caption", metric, label, value, split, str(path)))
+    return rows
+
+
 def caption_results(root):
-    """Expects outputs/captioning/evaluation_metrics.json: {"bleu4": .., "rouge_l": .., "split": ..}."""
+    """Reads outputs/captioning/evaluation_metrics.json.
+
+    Minimal form: {"bleu4": .., "rouge_l": .., "split": ..}. When the file also
+    lists "experiments" (one entry per decoding method), every method is reported.
+    """
     path = root / "captioning" / "evaluation_metrics.json"
     if not path.is_file():
         return []
     data = json.loads(path.read_text(encoding="utf-8"))
-    split = data.get("split", "see file")
+    model = data.get("model", "caption decoder")
+    split = _caption_split(data)
+    experiments = [e for e in data.get("experiments", []) if isinstance(e, dict)]
+    if not experiments:
+        return _caption_rows(model, data.get("best_method"), data, split, path)
     rows = []
-    for metric in ("bleu4", "rouge_l"):
-        value = _float(data.get(metric))
-        if value is not None:
-            value = value * 100 if value <= 1 else value  # report on the 0-100 scale used in papers
-            rows.append(("caption", metric, f"Ours: {data.get('model', 'caption decoder')}", value, split, str(path)))
+    for entry in experiments:
+        rows += _caption_rows(model, entry.get("method"), entry, split, path)
     return rows
 
 
@@ -116,7 +144,9 @@ def to_markdown(ours, published):
              "Our classification and colorization numbers use the shared 1,200-image validation split of the "
              "official CUB training set. Published numbers use the official CUB test set (classification, "
              "captioning) or ImageNet (colorization), often with larger inputs and longer training, "
-             "so read this as a sanity check rather than a ranking.", ""]
+             "so read this as a sanity check rather than a ranking. Our caption scores compare each generated "
+             "caption with all reference captions of its image (corpus BLEU-4 with NLTK, mean ROUGE-L F1); "
+             "published tokenisation and reference counts may differ.", ""]
     for task in ("classification", "colorization", "caption"):
         lines += [f"## {task.capitalize()}", "", "| Method | Metric | Value | Evaluated on | Source |", "|---|---|---:|---|---|"]
         task_rows = [r for r in ours if r[0] == task] + [r for r in published if r[0] == task]

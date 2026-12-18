@@ -39,7 +39,7 @@ These are dependency installation instructions, not a pinned reproduction of the
 ## 2. Repository layout
 
 ```text
-configs/                 Training, transfer, colorization and captioning configurations
+configs/                 Training, transfer, colorization and captioning (train + eval) configurations
 data/splits/             Shared classification split CSV
 data/processed/          Processed captions and review records
 docs/                    Transfer-learning notes and integration guide
@@ -47,14 +47,14 @@ notebooks/               EDA, experiment and colorization notebooks
 src/main.py              Unified Milestone 2 CLI (all tasks + benchmark)
 src/benchmark.py         Our results vs published results
 src/data/                Splits, captions, transforms, datasets and loaders
-src/models/              Scratch CNNs, transfer model and colorization model
+src/models/              Scratch CNNs, transfer model, colorization model and caption decoder
 src/training/            Training, checkpoints, logging and comparisons
 src/tuning/              Configuration generation and trial execution
 src/evaluation/          Metrics, predictions, confusion matrix and Grad-CAM
-src/inference/           Classification and colorization inference
+src/inference/           Classification, colorization and captioning inference
 src/train_colorization.py, src/evaluate_colorization.py   Colorization training/evaluation
 outputs/                 Histories, metrics, figures, benchmark and available checkpoints
-test_integration.py      Offline integration tests for the CLI
+tests/test_integration.py  Offline integration tests for the CLI, all three tasks and the benchmark
 ```
 
 ## 3. Dataset and shared split
@@ -291,18 +291,28 @@ The importer verifies MLflow metrics against their sources and reuses identical 
 
 ## 12. Captioning
 
-Captioning connects the frozen Phase 1 encoder to a language decoder trained on the captions in `data/processed/captions_official_train.jsonl`. The CLI already routes `--task caption` and reports "not implemented yet" until the captioning modules are merged:
+Captioning connects the frozen Phase 1 ResNet-50 encoder (2,048-d pooled features) to an LSTM decoder (embedding 256, hidden 512, vocabulary of 1,134 words) trained on `data/processed/captions_official_train.jsonl`. It uses the same shared split, so captions are scored on the same 1,200 validation images as the other tasks.
 
 ```bash
 # Fresh LSTM training only, with min_word_freq 5
 python -m src.data.build_vocabulary --output outputs/captioning/vocab.json
-# For inference, use the exact vocab.json shipped with best_caption_model.pth
 python -m src.main train    --task caption --config configs/captioning.yaml
-python -m src.main evaluate --task caption --checkpoint outputs/captioning/best_caption_model.pth --output-dir outputs/captioning
+python -m src.main evaluate --task caption --config configs/captioning_eval.yaml
 python -m src.main predict  --task caption --image path/to/bird.jpg --checkpoint outputs/captioning
+python -m src.main predict  --task caption --image path/to/bird.jpg --checkpoint outputs/captioning --decoding greedy
 ```
 
-`configs/captioning.yaml` is a template (LSTM decoder, 20 epochs, batch size 32). The module names and the BLEU-4 / ROUGE-L output format the CLI and benchmark expect are listed in [`docs/integration.md`](docs/integration.md#contract-for-the-captioning-modules-members-3-and-4).
+Place the caption weights at `outputs/captioning/best_caption_model.pth`, next to the exact `vocab.json` they were trained with (both are needed for inference). The fine-tuned encoder must be in `outputs/transfer_resnet50_finetune/`. `--checkpoint` accepts the run directory or the `.pth` file. `--decoding` is `greedy`, `beam3` (default) or `beam5`. Evaluation writes `evaluation_metrics.json` and `generation_comparison.csv`; `python -m src.evaluation.visualize_captioning` draws the figures in `outputs/captioning/figures/`.
+
+Results on the 1,200-image validation split (`outputs/captioning/evaluation_metrics.json`, checkpoint epoch 9). Every generated caption is compared with all reference captions of its image:
+
+| Decoding | BLEU-4 ↑ | ROUGE-L ↑ | Avg. length (words) | Decoding time per image |
+|---|---:|---:|---:|---:|
+| Greedy | 49.68 | 63.27 | 13.2 | 0.4 ms |
+| Beam search, k = 3 | **65.52** | 74.39 | 12.0 | 13.0 ms |
+| Beam search, k = 5 | 65.45 | **74.43** | 12.0 | 20.9 ms |
+
+Beam search adds about 16 BLEU-4 points over greedy decoding. Going from k = 3 to k = 5 changes nothing measurable while taking 60% longer, so k = 3 is the default.
 
 ## 13. Benchmark against published results
 
@@ -316,18 +326,22 @@ Writes `outputs/benchmark/benchmark.md` and `benchmark.csv`, comparing our class
 |---|---|---|
 | Classification, Top-1 | 74.33% (ResNet-50 fine-tuned) | 81.7–84.5% (ResNet-50 fine-tuned), 87.5% (CIN) |
 | Colorization, PSNR | 23.97 dB (L1) | 22.04 dB (Zhang et al.) – 24.98 dB (ChromaGAN) |
-| Captioning, BLEU-4 / ROUGE-L | pending caption evaluation | 42.1 / 59.6 (CUB-only captioner) |
+| Captioning, BLEU-4 / ROUGE-L | 65.52 / 74.39 (LSTM, beam 3) | 42.1 / 59.6 (CUB-only), 59.0 / 69.7 (COCO pre-trained) |
+
+Our caption scores are higher than the published ones, but they are not a like-for-like win: they are measured on our validation split, against every reference caption of each image, with our own tokenisation (NLTK corpus BLEU, `rouge-score` ROUGE-L), whereas the published numbers come from the official test set. The benchmark reports every decoding method so the gap from greedy to beam search is visible.
 
 Rerun the command after new evaluations; it picks up the latest metric files.
 
 ## 14. Reproducibility and tests
 
 * Every config sets `seed: 42`, and all tasks use the committed split in `data/splits/cub_classification_split.csv`.
-* `requirements.txt` lists the imported packages with minimum versions. Record your exact environment with `python -m pip freeze > environment-freeze.txt`.
+* `requirements.txt` lists the imported packages with minimum versions, including `nltk` and `rouge-score` for caption evaluation. Record your exact environment with `python -m pip freeze > environment-freeze.txt`.
 * Checkpoints (`*.pth`) are git-ignored; keep each checkpoint with its `model_config.json`, config file and history CSV.
 
-Run the offline integration tests (no dataset or weight downloads, a few seconds):
+Run the offline integration tests (no dataset or weight downloads, a few seconds). They cover CLI routing and config handling for all three tasks, end-to-end colorization and caption prediction with tiny random models, and the benchmark:
 
 ```bash
 python -B -m unittest discover -s tests -p "test_integration.py" -v
 ```
+
+Run the whole suite with `python -m pytest tests`.
