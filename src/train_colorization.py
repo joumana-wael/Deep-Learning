@@ -64,6 +64,14 @@ def validate(model, loader, criterion, device, measure_mae=False):
 
 
 def main(args):
+    # Keep existing trained checkpoints safe when repeating a comparison.
+    if args.select_by_mae or args.loss != "l1":
+        for filename in ("best_colorization_model.pth", "training_history.csv"):
+            if (Path(args.output_dir) / filename).exists():
+                raise FileExistsError(
+                    f"Existing run in {args.output_dir}. Choose a fresh --output-dir."
+                )
+
     if args.seed is not None:
         random.seed(args.seed)
         torch.manual_seed(args.seed)

@@ -1,5 +1,6 @@
 ﻿"""Build the caption vocabulary using the saved training split."""
 
+import argparse
 import csv
 import json
 from pathlib import Path
@@ -68,7 +69,10 @@ def load_training_captions():
     return captions, matched_filenames
 
 
-def main():
+def main(output_path=OUTPUT_PATH):
+    if output_path != OUTPUT_PATH and output_path.exists():
+        raise FileExistsError(f"Keep the trained vocabulary intact. Choose a new path: {output_path}")
+
 
     print("Loading training captions...")
 
@@ -116,16 +120,18 @@ def main():
     print("Encoded:", encoded)
     print("Decoded:", vocab.decode(encoded))
 
-    vocab.save(OUTPUT_PATH)
+    vocab.save(output_path)
 
-    loaded_vocab = Vocabulary.load(OUTPUT_PATH)
+    loaded_vocab = Vocabulary.load(output_path)
 
     assert loaded_vocab.word2idx == vocab.word2idx
     assert loaded_vocab.encode(example) == encoded
 
-    print("\nVocabulary saved to:", OUTPUT_PATH)
+    print("\nVocabulary saved to:", output_path)
     print("Vocabulary save/load test passed!")
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", type=Path, default=OUTPUT_PATH)
+    main(parser.parse_args().output)

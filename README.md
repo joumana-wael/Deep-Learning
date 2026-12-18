@@ -246,9 +246,20 @@ python -m src.main predict  --task classification --image path/to/bird.jpg --che
 The model uses the fine-tuned Phase 1 ResNet-50 as its encoder and a U-Net-style decoder. Training needs the fine-tuned classification run (`model_config.json` + `best_model.pth`, default `outputs/transfer_resnet50_finetune`) and the shared split, so colorization is trained and evaluated on the same 4,794 / 1,200 images as classification.
 
 ```bash
+# Skip training if you downloaded the selected checkpoint
 python -m src.main train    --task colorization --config configs/colorization.yaml
 python -m src.main evaluate --task colorization --config configs/colorization_eval.yaml
-python -m src.main predict  --task colorization --image path/to/bird.jpg --checkpoint outputs/colorization --output colorized.png
+python -m src.main predict  --task colorization --image path/to/bird.jpg --checkpoint outputs/colorization_l1_20ep --output colorized.png
+```
+
+Place the selected L1 weights at `outputs/colorization_l1_20ep/best_colorization_model.pth` (epoch 17, validation MAE 0.034587). Training and evaluation also require `best_model.pth` and `model_config.json` in `outputs/transfer_resnet50_finetune/`. Use the YAML commands above for matched L1. Direct scripts retain the original baseline defaults in `outputs/colorization/`.
+
+For a fresh MSE comparison, use a new directory throughout.
+
+```bash
+python -m src.main train --task colorization --config configs/colorization.yaml --loss mse --output-dir outputs/mse_repeat
+python -m src.main evaluate --task colorization --config configs/colorization_eval.yaml --checkpoint outputs/mse_repeat/best_colorization_model.pth --output-dir outputs/mse_repeat
+python -m src.main predict --task colorization --checkpoint outputs/mse_repeat --image path/to/bird.jpg --output mse_repeat.png
 ```
 
 `configs/colorization.yaml` trains for 20 epochs with batch size 8, learning rate 0.001 and L1 loss, keeping the checkpoint with the best validation MAE. Prediction needs only the colorization checkpoint and writes a 224 × 224 RGB image.
@@ -263,11 +274,29 @@ Results on the 1,200-image validation split (`outputs/colorization_l1_vs_mse/l1_
 
 Training histories and per-run metrics are in `outputs/colorization/` and `outputs/colorization_l1_vs_mse/`, with sample image grids and the Kaggle notebooks in `notebooks/`.
 
+### Inspect the archived colorization runs in MLflow
+
+From the repository root, run these commands in the project environment.
+
+```bash
+python -m src.training.import_colorization_runs
+python -m mlflow ui --backend-store-uri sqlite:///mlflow.db --host 127.0.0.1 --port 5000
+```
+
+Open http://127.0.0.1:5000 and select **CUB colorization**. Filter by `tags.purpose = 'final'` to compare the three 20-epoch runs. Use `checkpoint_mae` and `checkpoint_psnr_db` for the selected models. The last recorded epoch can differ from the selected epoch.
+
+These are retrospective imports. Timestamps and durations describe the import. The original L1 history records loss only, with MAE and PSNR available for its selected checkpoint. The three smoke tests use rounded Kaggle notebook output. Checkpoint references record the original run paths. Weights are distributed separately.
+
+The importer verifies MLflow metrics against their sources and reuses identical completed imports. It refreshes `mlflow_runs.csv`, `mlflow_epochs.csv` and `mlflow_comparison.png` under `outputs/colorization_l1_vs_mse/`. Run IDs vary between databases. Keep `mlflow.db` and `mlruns/` local.
+
 ## 12. Captioning
 
 Captioning connects the frozen Phase 1 encoder to a language decoder trained on the captions in `data/processed/captions_official_train.jsonl`. The CLI already routes `--task caption` and reports "not implemented yet" until the captioning modules are merged:
 
 ```bash
+# Fresh LSTM training only, with min_word_freq 5
+python -m src.data.build_vocabulary --output outputs/captioning/vocab.json
+# For inference, use the exact vocab.json shipped with best_caption_model.pth
 python -m src.main train    --task caption --config configs/captioning.yaml
 python -m src.main evaluate --task caption --checkpoint outputs/captioning/best_caption_model.pth --output-dir outputs/captioning
 python -m src.main predict  --task caption --image path/to/bird.jpg --checkpoint outputs/captioning
@@ -300,5 +329,5 @@ Rerun the command after new evaluations; it picks up the latest metric files.
 Run the offline integration tests (no dataset or weight downloads, a few seconds):
 
 ```bash
-python -B -m unittest test_integration -v
+python -B -m unittest discover -s tests -p "test_integration.py" -v
 ```

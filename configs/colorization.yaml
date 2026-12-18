@@ -3,7 +3,7 @@
 # Explicit command-line flags override these values.
 checkpoint_dir: outputs/transfer_resnet50_finetune   # Phase 1 encoder (model_config.json + best_model.pth)
 split_csv: data/splits/cub_classification_split.csv
-output_dir: outputs/colorization_run
+output_dir: outputs/colorization_l1_20ep
 epochs: 20
 batch_size: 8
 learning_rate: 0.001
