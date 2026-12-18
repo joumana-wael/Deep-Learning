@@ -80,10 +80,8 @@ class RoutingTests(unittest.TestCase):
     def test_caption_activates_once_modules_exist(self):
         with patch("src.main.module_available", return_value=True):
             module, argv = self.route(["train", "--task", "caption", "--config", "configs/captioning.yaml"])
-        self.assertEqual(module, "src.training.train_captioning")
-        self.assertEqual(len(argv), 2)
-        self.assertEqual(argv[0], "--config")
-        self.assertEqual(argv[1].replace(chr(92), "/"), "configs/captioning.yaml")
+            self.assertEqual((module, argv),("src.training.train_captioning", ["--config", str(Path("configs") / "captioning.yaml")]),)
+
 
     def test_caption_predict_uses_contract(self):
         fake = type(sys)("src.inference.captioning")
