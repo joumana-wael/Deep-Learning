@@ -23,11 +23,15 @@ python -m src.main evaluate --task classification --checkpoint outputs/scratch_c
 python -m src.main predict  --task classification --image path/to/bird.jpg --checkpoint outputs/transfer_resnet50_finetune
 
 # Colorization (Phase 1 ResNet-50 encoder + U-Net decoder)
+# Skip training if you downloaded the selected checkpoint
 python -m src.main train    --task colorization --config configs/colorization.yaml
 python -m src.main evaluate --task colorization --config configs/colorization_eval.yaml
-python -m src.main predict  --task colorization --image path/to/bird.jpg --checkpoint outputs/colorization --output colorized.png
+python -m src.main predict  --task colorization --image path/to/bird.jpg --checkpoint outputs/colorization_l1_20ep --output colorized.png
 
 # Captioning (active once the modules below are merged)
+# Fresh LSTM training only, with min_word_freq 5
+python -m src.data.build_vocabulary --output outputs/captioning/vocab.json
+# For inference, use the exact vocab.json shipped with best_caption_model.pth
 python -m src.main train    --task caption --config configs/captioning.yaml
 
 # Our results vs published results -> outputs/benchmark/benchmark.md
@@ -94,7 +98,7 @@ evaluated on the same 1,200 validation images.
 ## Tests
 
 ```bash
-python -B -m unittest test_integration -v
+python -B -m unittest discover -s tests -p "test_integration.py" -v
 ```
 
 The tests run offline in seconds. They use tiny randomly initialised models and
