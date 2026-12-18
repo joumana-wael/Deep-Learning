@@ -9,12 +9,20 @@ __pycache__/
 .ipynb_checkpoints/
 
 # Local data and temporary test files
+<<<<<<< HEAD
 /data/
+=======
+data/
+>>>>>>> origin/main
 test_bird.png
 
 # Model checkpoints
 *.pth
 *.pt
+<<<<<<< HEAD
+=======
+outputs/**/*.pth
+>>>>>>> origin/main
 
 # Environment and secrets
 .env
@@ -25,3 +33,14 @@ mlflow.db
 
 # Test and tooling caches
 .pytest_cache/
+<<<<<<< HEAD
+=======
+.ipynb_checkpoints/# MLflow tracking data
+mlflow.db
+mlruns/
+# Generated model checkpoints
+outputs/**/*.pth
+
+# Local colorization backup
+backup/
+>>>>>>> origin/main
