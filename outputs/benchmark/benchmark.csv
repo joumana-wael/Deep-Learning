@@ -17,6 +17,12 @@ colorization,psnr,Ours: L1,23.974008560180664,"shared validation split (1,200)",
 colorization,mae,Ours: L1,0.03458667145294397,"shared validation split (1,200)",outputs/colorization_l1_vs_mse/l1_vs_mse_metrics.csv,ours
 colorization,psnr,Ours: MSE,23.96493911743164,"shared validation split (1,200)",outputs/colorization_l1_vs_mse/l1_vs_mse_metrics.csv,ours
 colorization,mae,Ours: MSE,0.03601029072759373,"shared validation split (1,200)",outputs/colorization_l1_vs_mse/l1_vs_mse_metrics.csv,ours
+caption,bleu4,"Ours: ResNet50-LSTM, greedy",49.67784594689606,"shared validation split (1,200)",outputs/captioning/evaluation_metrics.json,ours
+caption,rouge_l,"Ours: ResNet50-LSTM, greedy",63.26993814337577,"shared validation split (1,200)",outputs/captioning/evaluation_metrics.json,ours
+caption,bleu4,"Ours: ResNet50-LSTM, beam search, k=3",65.51634497156093,"shared validation split (1,200)",outputs/captioning/evaluation_metrics.json,ours
+caption,rouge_l,"Ours: ResNet50-LSTM, beam search, k=3",74.39126522051752,"shared validation split (1,200)",outputs/captioning/evaluation_metrics.json,ours
+caption,bleu4,"Ours: ResNet50-LSTM, beam search, k=5",65.44642348983162,"shared validation split (1,200)",outputs/captioning/evaluation_metrics.json,ours
+caption,rouge_l,"Ours: ResNet50-LSTM, beam search, k=5",74.43424121929063,"shared validation split (1,200)",outputs/captioning/evaluation_metrics.json,ours
 classification,top1,ResNet-50 fine-tuned,84.5,CUB-200-2011 official test,"DAF-NET baseline table, arXiv:2001.02219",published
 classification,top1,ResNet-50 fine-tuned,81.7,CUB-200-2011 official test,"ICASC Table 7, arXiv:1811.07484",published
 classification,top1,ResNet-50 + SCI + CCI (CIN),87.5,CUB-200-2011 official test,"Channel Interaction Networks, arXiv:2003.05235",published

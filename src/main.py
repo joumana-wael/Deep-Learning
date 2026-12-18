@@ -31,10 +31,14 @@ RUNNERS = {
     ("evaluate", "classification", "scratch"): ("src.evaluation.evaluate", "expand"),
     ("evaluate", "classification", "transfer"): ("src.training.compare_models", "expand"),
     ("evaluate", "colorization", None): ("src.evaluate_colorization", "expand"),
-    ("evaluate", "caption", None): ("src.evaluation.evaluate_captioning", "forward"),
+    ("evaluate", "caption", None): ("src.evaluation.evaluate_captioning", "expand"),
 }
 
 CAPTION_INFERENCE = "src.inference.captioning"
+CAPTION_CHECKPOINT = "best_caption_model.pth"
+
+# --decoding value -> (method, beam_size) understood by src.inference.captioning
+CAPTION_DECODING = {"greedy": ("greedy", 1), "beam3": ("beam", 3), "beam5": ("beam", 5)}
 
 
 def load_config(path):
@@ -51,13 +55,19 @@ def load_config(path):
 
 
 def config_to_flags(config):
-    """{'learning_rate': 0.001, 'select_by_mae': True} -> ['--learning-rate', '0.001', '--select-by-mae']."""
+    """{'learning_rate': 0.001, 'select_by_mae': True, 'methods': ['greedy', 'beam3']}
+    -> ['--learning-rate', '0.001', '--select-by-mae', '--methods', 'greedy', 'beam3']."""
     flags = []
     for key, value in config.items():
-        if isinstance(value, (dict, list)):
+        if isinstance(value, dict):
             raise ValueError(f"Nested option '{key}' cannot be passed as a command-line flag.")
         flag = "--" + str(key).replace("_", "-")
-        if value is True:
+        if isinstance(value, list):
+            if any(isinstance(item, (dict, list)) for item in value):
+                raise ValueError(f"Nested option '{key}' cannot be passed as a command-line flag.")
+            if value:
+                flags += [flag, *map(str, value)]
+        elif value is True:
             flags.append(flag)
         elif value is False or value is None:
             continue
@@ -110,6 +120,8 @@ def build_parser():
     sub.add_argument("--encoder-config", type=Path, help="Colorization only: model_config.json if the checkpoint lacks one.")
     sub.add_argument("--device", choices=("auto", "cpu", "cuda"), default="auto")
     sub.add_argument("--top-k", type=int, default=5)
+    sub.add_argument("--decoding", choices=tuple(CAPTION_DECODING), default="beam3",
+                     help="Caption only: decoding strategy (default beam3, the best on validation).")
     sub.add_argument("--output", type=Path,
                      help="Classification/caption: also write the JSON here. Colorization: path of the colorized image (required).")
 
@@ -137,6 +149,12 @@ def run_delegated(parser, args, extra):
     run_module(module, forwarded + extra)
 
 
+def resolve_caption_checkpoint(path):
+    """Accept the run directory (e.g. outputs/captioning) or the .pth file itself."""
+    path = Path(path)
+    return path / CAPTION_CHECKPOINT if path.is_dir() else path
+
+
 def run_predict(parser, args):
     if args.image is None or args.checkpoint is None:
         parser.error(f"{args.task} prediction requires --image and --checkpoint")
@@ -159,7 +177,10 @@ def run_predict(parser, args):
         if not module_available(CAPTION_INFERENCE):
             not_merged(parser, "caption", CAPTION_INFERENCE)
         from src.inference.captioning import generate_caption
-        result = generate_caption(args.image, args.checkpoint, device=args.device)
+        method, beam_size = CAPTION_DECODING[args.decoding]
+        result = generate_caption(args.image, resolve_caption_checkpoint(args.checkpoint),
+                                  device=args.device, method=method, beam_size=beam_size)
+        result["decoding"] = args.decoding
 
     payload = json.dumps(result, indent=2)
     if args.output is not None:

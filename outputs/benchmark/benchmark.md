@@ -1,6 +1,6 @@
 # Benchmark: our results vs published results
 
-Our classification and colorization numbers use the shared 1,200-image validation split of the official CUB training set. Published numbers use the official CUB test set (classification, captioning) or ImageNet (colorization), often with larger inputs and longer training, so read this as a sanity check rather than a ranking.
+Our classification and colorization numbers use the shared 1,200-image validation split of the official CUB training set. Published numbers use the official CUB test set (classification, captioning) or ImageNet (colorization), often with larger inputs and longer training, so read this as a sanity check rather than a ranking. Our caption scores compare each generated caption with all reference captions of its image (corpus BLEU-4 with NLTK, mean ROUGE-L F1); published tokenisation and reference counts may differ.
 
 ## Classification
 
@@ -41,7 +41,12 @@ Our classification and colorization numbers use the shared 1,200-image validatio
 
 | Method | Metric | Value | Evaluated on | Source |
 |---|---|---:|---|---|
-| Ours | — | not available yet | — | run the caption evaluation first |
+| Ours: ResNet50-LSTM, greedy | BLEU-4 | 49.68 | shared validation split (1,200) | outputs/captioning/evaluation_metrics.json |
+| Ours: ResNet50-LSTM, greedy | ROUGE-L | 63.27 | shared validation split (1,200) | outputs/captioning/evaluation_metrics.json |
+| Ours: ResNet50-LSTM, beam search, k=3 | BLEU-4 | 65.52 | shared validation split (1,200) | outputs/captioning/evaluation_metrics.json |
+| Ours: ResNet50-LSTM, beam search, k=3 | ROUGE-L | 74.39 | shared validation split (1,200) | outputs/captioning/evaluation_metrics.json |
+| Ours: ResNet50-LSTM, beam search, k=5 | BLEU-4 | 65.45 | shared validation split (1,200) | outputs/captioning/evaluation_metrics.json |
+| Ours: ResNet50-LSTM, beam search, k=5 | ROUGE-L | 74.43 | shared validation split (1,200) | outputs/captioning/evaluation_metrics.json |
 | Captioner trained on CUB only | BLEU-4 | 42.10 | CUB-200 test | Show, Adapt and Tell supplement (Chen et al. 2017) |
 | Captioner trained on CUB only | ROUGE-L | 59.60 | CUB-200 test | Show, Adapt and Tell supplement (Chen et al. 2017) |
 | MSCOCO pre-trained, fine-tuned on CUB | BLEU-4 | 59.00 | CUB-200 test | Show, Adapt and Tell supplement (Chen et al. 2017) |

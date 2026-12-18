@@ -1,0 +1,7 @@
+# Options for src.evaluation.evaluate_captioning, turned into flags by the CLI.
+# Scores the shared 1,200-image validation split against all reference captions.
+checkpoint: outputs/captioning/best_caption_model.pth
+output_dir: outputs/captioning
+batch_size: 32
+device: auto
+methods: [greedy, beam3, beam5]
