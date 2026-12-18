@@ -1,0 +1,50 @@
+{
+    "model": "ResNet50-LSTM",
+    "split": "validation",
+    "checkpoint_epoch": 9,
+    "best_method": "beam3",
+    "bleu1": 0.9035209315220405,
+    "bleu2": 0.8209043774124289,
+    "bleu3": 0.7363413349574387,
+    "bleu4": 0.6551634497156092,
+    "rouge_l": 0.7439126522051752,
+    "num_images": 1200,
+    "experiments": [
+        {
+            "bleu1": 0.8612548920590835,
+            "bleu2": 0.732625593473929,
+            "bleu3": 0.6071082520067054,
+            "bleu4": 0.49677845946896065,
+            "rouge_l": 0.6326993814337577,
+            "average_caption_length": 13.201666666666666,
+            "num_images": 1200,
+            "method": "greedy",
+            "beam_size": 1,
+            "average_decoding_time_ms": 0.3872329167885861
+        },
+        {
+            "bleu1": 0.9035209315220405,
+            "bleu2": 0.8209043774124289,
+            "bleu3": 0.7363413349574387,
+            "bleu4": 0.6551634497156092,
+            "rouge_l": 0.7439126522051752,
+            "average_caption_length": 12.023333333333333,
+            "num_images": 1200,
+            "method": "beam3",
+            "beam_size": 3,
+            "average_decoding_time_ms": 12.969692916667555
+        },
+        {
+            "bleu1": 0.9042140282783476,
+            "bleu2": 0.8210110579685768,
+            "bleu3": 0.7361294495644864,
+            "bleu4": 0.6544642348983162,
+            "rouge_l": 0.7443424121929063,
+            "average_caption_length": 12.023333333333333,
+            "num_images": 1200,
+            "method": "beam5",
+            "beam_size": 5,
+            "average_decoding_time_ms": 20.85488658330481
+        }
+    ]
+}
