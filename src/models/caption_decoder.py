@@ -137,6 +137,7 @@ class CaptionDecoder(nn.Module):
 
         return logits
 
+
     @torch.no_grad()
     def generate(
         self,
@@ -145,22 +146,15 @@ class CaptionDecoder(nn.Module):
         eos_idx,
         max_length=30
     ):
-
-        """
-        Generate captions using greedy decoding.
-
-        max_length includes the initial SOS token.
-        Returned token IDs exclude SOS.
-        """
+        """Generate captions using batched greedy decoding."""
 
         if max_length < 2:
-            raise ValueError(
-                "max_length must be at least 2."
-            )
+            raise ValueError("max_length must be at least 2.")
 
         self.eval()
 
         batch_size = image_features.size(0)
+        device = image_features.device
 
         hidden, cell = self.initialize_hidden_state(
             image_features
@@ -170,12 +164,17 @@ class CaptionDecoder(nn.Module):
             (batch_size, 1),
             sos_idx,
             dtype=torch.long,
-            device=image_features.device
+            device=device
+        )
+
+        finished = torch.zeros(
+            batch_size,
+            dtype=torch.bool,
+            device=device
         )
 
         generated_tokens = []
 
-        # Reserve one position for SOS.
         for _ in range(max_length - 1):
 
             embeddings = self.embedding(current_token)
@@ -185,29 +184,161 @@ class CaptionDecoder(nn.Module):
                 (hidden, cell)
             )
 
-            logits = self.output_layer(
-                outputs[:, -1, :]
-            )
+            logits = self.output_layer(outputs[:, -1, :])
 
-            # Select the word with the highest probability.
+            # Prevent special tokens from appearing in captions.
+            logits[:, self.pad_idx] = float("-inf")
+            logits[:, sos_idx] = float("-inf")
+
             next_token = logits.argmax(dim=1)
+
+            # Finished captions remain padded.
+            next_token = torch.where(
+                finished,
+                torch.full_like(next_token, self.pad_idx),
+                next_token
+            )
 
             generated_tokens.append(next_token)
 
-            current_token = next_token.unsqueeze(1)
+            finished = finished | (next_token == eos_idx)
 
-            # Stop when every image has generated EOS.
-            if (next_token == eos_idx).all():
+            if finished.all():
                 break
 
-        if not generated_tokens:
-            return torch.empty(
-                (batch_size, 0),
+            current_token = next_token.unsqueeze(1)
+
+        return torch.stack(generated_tokens, dim=1)
+
+
+    @torch.no_grad()
+    def generate_beam(
+        self,
+        image_features,
+        sos_idx,
+        eos_idx,
+        max_length=30,
+        beam_size=3,
+        length_penalty=0.7
+    ):
+        """Generate captions using length-normalized beam search."""
+
+        if max_length < 2:
+            raise ValueError("max_length must be at least 2.")
+
+        if beam_size < 1:
+            raise ValueError("beam_size must be positive.")
+
+        if length_penalty < 0:
+            raise ValueError("length_penalty must be nonnegative.")
+
+        self.eval()
+
+        device = image_features.device
+
+        results = []
+
+        def rank(candidate):
+
+            tokens, score, _, _, _ = candidate
+
+            length = max(len(tokens) - 1, 1)
+
+            penalty = ((5.0 + length) / 6.0) ** length_penalty
+
+            return score / penalty
+
+        for feature in image_features:
+
+            feature = feature.unsqueeze(0)
+
+            hidden, cell = self.initialize_hidden_state(feature)
+
+            beams = [
+                ([sos_idx], 0.0, hidden, cell, False)
+            ]
+
+            for _ in range(max_length - 1):
+
+                candidates = []
+
+                for tokens, score, h, c, finished in beams:
+
+                    if finished:
+                        candidates.append(
+                            (tokens, score, h, c, True)
+                        )
+                        continue
+
+                    current_token = torch.tensor(
+                        [[tokens[-1]]],
+                        dtype=torch.long,
+                        device=device
+                    )
+
+                    embeddings = self.embedding(current_token)
+
+                    outputs, (new_h, new_c) = self.lstm(
+                        embeddings,
+                        (h, c)
+                    )
+
+                    logits = self.output_layer(
+                        outputs[:, -1, :]
+                    )
+
+                    logits[:, self.pad_idx] = float("-inf")
+                    logits[:, sos_idx] = float("-inf")
+
+                    log_probs = F.log_softmax(logits, dim=-1)
+
+                    values, indices = log_probs.topk(
+                        min(beam_size, self.vocab_size - 2),
+                        dim=-1
+                    )
+
+                    for value, index in zip(
+                        values[0].tolist(),
+                        indices[0].tolist()
+                    ):
+
+                        candidates.append((
+                            tokens + [index],
+                            score + value,
+                            new_h,
+                            new_c,
+                            index == eos_idx
+                        ))
+
+                beams = sorted(
+                    candidates,
+                    key=rank,
+                    reverse=True
+                )[:beam_size]
+
+                if all(beam[4] for beam in beams):
+                    break
+
+            best = max(beams, key=rank)
+
+            # Exclude SOS from the returned sequence.
+            results.append(best[0][1:])
+
+        max_generated = max(map(len, results), default=0)
+
+        padded = torch.full(
+            (len(results), max_generated),
+            self.pad_idx,
+            dtype=torch.long,
+            device=device
+        )
+
+        for i, tokens in enumerate(results):
+
+            padded[i, :len(tokens)] = torch.tensor(
+                tokens,
                 dtype=torch.long,
-                device=image_features.device
+                device=device
             )
 
-        return torch.stack(
-            generated_tokens,
-            dim=1
-        )
+        return padded
