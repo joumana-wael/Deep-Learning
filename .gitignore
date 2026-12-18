@@ -1,4 +1,4 @@
-# Local Python environment
+﻿# Local Python environment
 .venv/
 
 # Python cache files
@@ -9,7 +9,7 @@ __pycache__/
 .ipynb_checkpoints/
 
 # Local data and temporary test files
-data/
+/data/
 test_bird.png
 
 # Model checkpoints
