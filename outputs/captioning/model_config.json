@@ -1,0 +1,11 @@
+{
+  "model": "ResNet-50 + LSTM",
+  "encoder_dir": "C:\\Users\\Victus\\Desktop\\deep learning\\Deep-Learning\\outputs\\transfer_resnet50_finetune",
+  "decoder": "lstm",
+  "vocab_size": 1134,
+  "feature_dim": 2048,
+  "embed_dim": 256,
+  "hidden_dim": 512,
+  "max_caption_length": 30,
+  "best_validation_loss": 1.7958651698373602
+}
