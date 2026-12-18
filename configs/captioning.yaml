@@ -1,0 +1,14 @@
+# Template for the captioning trainer (members 3-4). Passed to it unchanged as
+# --config, so the trainer owns these keys. See docs/integration.md.
+encoder_dir: outputs/transfer_resnet50_finetune   # frozen Phase 1 encoder
+freeze_encoder: true
+decoder: lstm            # lstm | gru | transformer
+embed_dim: 256
+hidden_dim: 512
+min_word_freq: 5
+max_caption_length: 30
+epochs: 20
+batch_size: 32
+learning_rate: 0.0004
+seed: 42
+output_dir: outputs/captioning
