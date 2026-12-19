@@ -1,0 +1,4 @@
+name,split,images,top1,top5,macro_f1,validation_top1,kind,run_dir
+frozen,test,5794,57.54228512254056,85.74387297204004,57.52019286155701,58.25,transfer,outputs/transfer_resnet50_frozen
+partial,test,5794,74.37003797031412,92.44045564376941,74.30251836776733,72.25,transfer,outputs/transfer_resnet50_partial
+finetune,test,5794,75.99240593717639,93.09630652399034,75.97714066505432,74.33333333333333,transfer,outputs/transfer_resnet50_finetune

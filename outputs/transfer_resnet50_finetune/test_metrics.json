@@ -1,0 +1,12 @@
+{
+  "dataset": "Multimodal-Fatima/CUB_test",
+  "split": "test",
+  "name": "finetune",
+  "run_dir": "outputs/transfer_resnet50_finetune",
+  "kind": "transfer",
+  "images": 5794,
+  "top1": 75.99240593717639,
+  "top5": 93.09630652399034,
+  "macro_f1": 75.97714066505432,
+  "validation_top1": 74.33333333333333
+}

@@ -304,6 +304,12 @@ python -m src.main predict  --task caption --image path/to/bird.jpg --checkpoint
 
 Place the caption weights at `outputs/captioning/best_caption_model.pth`, next to the exact `vocab.json` they were trained with (both are needed for inference). The fine-tuned encoder must be in `outputs/transfer_resnet50_finetune/`. `--checkpoint` accepts the run directory or the `.pth` file. `--decoding` is `greedy`, `beam3` (default) or `beam5`. Evaluation writes `evaluation_metrics.json` and `generation_comparison.csv`; `python -m src.evaluation.visualize_captioning` draws the figures in `outputs/captioning/figures/`.
 
+For final evaluation on all 5,794 official CUB test images, run the following from the repository root. Beam size 3 was selected by validation BLEU-4. Test metrics and predictions go to `outputs/captioning/test/`. Adding `--limit 32` writes a preview to `outputs/captioning/test_preview/`.
+
+```bash
+python -m src.evaluation.evaluate_captioning --split test --checkpoint outputs/captioning/best_caption_model.pth
+```
+
 Results on the 1,200-image validation split (`outputs/captioning/evaluation_metrics.json`, checkpoint epoch 9). Every generated caption is compared with all reference captions of its image:
 
 | Decoding | BLEU-4 ↑ | ROUGE-L ↑ | Avg. length (words) | Decoding time per image |
