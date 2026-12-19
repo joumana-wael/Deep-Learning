@@ -19,8 +19,8 @@ class CUBColorizationDataset(Dataset):
         image_size=224,
         augment=False
     ):
-        if split not in ("train", "validation"):
-            raise ValueError("split must be 'train' or 'validation'")
+        if split not in ("train", "validation", "test"):
+            raise ValueError("split must be 'train', 'validation' or 'test'")
 
         self.source_dataset = source_dataset
         self.split = split
@@ -37,6 +37,15 @@ class CUBColorizationDataset(Dataset):
                 raise ValueError(f"Duplicate filename in source dataset: {filename}")
 
             self.filename_to_index[filename] = index
+
+        if split == "test":
+            if len(filenames) != 5794:
+                raise ValueError("Expected 5,794 official CUB test images")
+            with open(split_csv, newline="", encoding="utf-8") as file:
+                if any(row["file_name"] in self.filename_to_index for row in csv.DictReader(file)):
+                    raise ValueError("Test filenames overlap with training or validation")
+            self.indices = list(range(len(filenames)))
+            return
 
         self.indices = []
         seen_filenames = set()
