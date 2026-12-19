@@ -6,10 +6,7 @@ Reads only files already written by the task scripts; it never trains or
 downloads anything. Missing results are reported as "not available" instead of
 failing, so the table can be regenerated as each task lands.
 
-Protocol caveat: our classification and colorization numbers are on the shared
-1,200-image validation split of the official CUB training set, while most
-published numbers use the official 5,794-image test set (or ImageNet for
-colorization). The comparison shows order of magnitude, not a ranking.
+Keep official test results separate from validation and published results.
 """
 
 import csv
@@ -63,7 +60,7 @@ def classification_results(root):
                     value = _float(row.get(column))
                     if value is not None:
                         rows.append(("classification", metric, f"Ours: {row['run']} ({row.get('model', '')})", value,
-                                     "shared validation split (1,200)", str(table)))
+                                     "shared validation split (1,200)", table.as_posix()))
     return rows
 
 
@@ -78,14 +75,14 @@ def colorization_results(root):
                     value = _float(row.get(column))
                     if value is not None:
                         rows.append(("colorization", metric, f"Ours: {row['Method']}", value,
-                                     "shared validation split (1,200)", str(comparison)))
+                                     "shared validation split (1,200)", comparison.as_posix()))
     elif single.is_file():
         with single.open(encoding="utf-8") as file:
             metrics = {row["Metric"]: row["Value"] for row in csv.DictReader(file)}
         for metric, key in (("psnr", "PSNR"), ("mae", "MAE")):
             if _float(metrics.get(key)) is not None:
                 rows.append(("colorization", metric, "Ours: U-Net decoder", float(metrics[key]),
-                             "shared validation split (1,200)", str(single)))
+                             "shared validation split (1,200)", single.as_posix()))
     return rows
 
 
@@ -108,7 +105,7 @@ def _caption_rows(model, method, entry, split, path):
         value = _float(entry.get(metric))
         if value is not None:
             value = value * 100 if value <= 1 else value  # report on the 0-100 scale used in papers
-            rows.append(("caption", metric, label, value, split, str(path)))
+            rows.append(("caption", metric, label, value, split, path.as_posix()))
     return rows
 
 
@@ -133,27 +130,70 @@ def caption_results(root):
     return rows
 
 
+TEST_SPLIT = "CUB official test (5,794)"
+
+
+def official_results(root):
+    """Load only complete official evaluations, excluding previews."""
+    rows = []
+    tables = [
+        ("classification", root / "test_evaluation/test_results.csv", "name",
+         "images", {"top1": "top1", "top5": "top5", "macro_f1": "macro_f1"}),
+    ]
+    for task, path, name, count, columns in tables:
+        if not path.is_file():
+            continue
+        with path.open(encoding="utf-8-sig") as stream:
+            for row in csv.DictReader(stream):
+                if row.get(count) != "5794" or row.get("split", "test") != "test":
+                    continue
+                for metric, key in columns.items():
+                    rows.append((task, metric, f"Ours: {row[name]}", float(row[key]),
+                                 TEST_SPLIT, path.as_posix()))
+    for method, folder in [
+        ("Grayscale copy", "colorization/test/grayscale_baseline"),
+        ("L1", "colorization_l1_vs_mse/l1/test"),
+        ("MSE", "colorization_l1_vs_mse/mse/test"),
+    ]:
+        path = root / folder / "evaluation_metrics.csv"
+        if not path.is_file():
+            continue
+        with path.open(encoding="utf-8-sig") as stream:
+            scores = {r["Metric"]: r["Value"] for r in csv.DictReader(stream)}
+        if scores.get("Test Images") == "5794":
+            for metric in ("mae", "psnr"):
+                rows.append(("colorization", metric, f"Ours: {method}", float(scores[metric.upper()]),
+                             TEST_SPLIT, path.as_posix()))
+    path = root / "captioning/test/evaluation_metrics.json"
+    if path.is_file():
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if data.get("split") == "test" and data.get("num_images") == 5794:
+            for entry in data.get("experiments") or [data]:
+                if entry.get("num_images", 5794) == 5794:
+                    rows.extend(_caption_rows(data["model"], entry.get("method", data.get("best_method")),
+                                              entry, TEST_SPLIT, path))
+    return rows
+
+
 def collect(root="outputs"):
     root = Path(root)
     ours = classification_results(root) + colorization_results(root) + caption_results(root)
-    return ours, list(PUBLISHED)
+    return official_results(root) + ours, list(PUBLISHED)
 
 
 def to_markdown(ours, published):
     lines = ["# Benchmark: our results vs published results", "",
-             "Our classification and colorization numbers use the shared 1,200-image validation split of the "
-             "official CUB training set. Published numbers use the official CUB test set (classification, "
-             "captioning) or ImageNet (colorization), often with larger inputs and longer training, "
-             "so read this as a sanity check rather than a ranking. Our caption scores compare each generated "
-             "caption with all reference captions of its image (corpus BLEU-4 with NLTK, mean ROUGE-L F1); "
-             "published tokenisation and reference counts may differ.", ""]
+             "We selected models on 1,200 validation images and evaluated them on 5,794 official CUB test images. "
+             "Classification training protocols vary. Published colorization scores use ImageNet and per-image "
+             "PSNR, while ours pool RGB errors including padding. Caption scores use corpus BLEU-4 and the mean "
+             "of the best ROUGE-L F1 across ten references per image, scaled to 100. Published protocols differ.", ""]
     for task in ("classification", "colorization", "caption"):
         lines += [f"## {task.capitalize()}", "", "| Method | Metric | Value | Evaluated on | Source |", "|---|---|---:|---|---|"]
         task_rows = [r for r in ours if r[0] == task] + [r for r in published if r[0] == task]
         if not any(r[0] == task for r in ours):
             lines.append(f"| Ours | — | not available yet | — | run the {task} evaluation first |")
         for _, metric, method, value, split, source in task_rows:
-            shown = f"{value:.4f}" if metric == "mae" else f"{value:.2f}"
+            shown = format(value, {"mae": ".6f", "psnr": ".4f"}.get(metric, ".2f"))
             lines.append(f"| {method} | {METRIC_LABELS[metric]} | {shown} | {split} | {source} |")
         lines.append("")
     return "\n".join(lines)

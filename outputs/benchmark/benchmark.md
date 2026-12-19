@@ -1,11 +1,20 @@
 # Benchmark: our results vs published results
 
-Our classification and colorization numbers use the shared 1,200-image validation split of the official CUB training set. Published numbers use the official CUB test set (classification, captioning) or ImageNet (colorization), often with larger inputs and longer training, so read this as a sanity check rather than a ranking. Our caption scores compare each generated caption with all reference captions of its image (corpus BLEU-4 with NLTK, mean ROUGE-L F1); published tokenisation and reference counts may differ.
+We selected models on 1,200 validation images and evaluated them on 5,794 official CUB test images. Classification training protocols vary. Published colorization scores use ImageNet and per-image PSNR, while ours pool RGB errors including padding. Caption scores use corpus BLEU-4 and the mean of the best ROUGE-L F1 across ten references per image, scaled to 100. Published protocols differ.
 
 ## Classification
 
 | Method | Metric | Value | Evaluated on | Source |
 |---|---|---:|---|---|
+| Ours: frozen | Top-1 accuracy (%) | 57.54 | CUB official test (5,794) | outputs/test_evaluation/test_results.csv |
+| Ours: frozen | Top-5 accuracy (%) | 85.74 | CUB official test (5,794) | outputs/test_evaluation/test_results.csv |
+| Ours: frozen | Macro F1 (%) | 57.52 | CUB official test (5,794) | outputs/test_evaluation/test_results.csv |
+| Ours: partial | Top-1 accuracy (%) | 74.37 | CUB official test (5,794) | outputs/test_evaluation/test_results.csv |
+| Ours: partial | Top-5 accuracy (%) | 92.44 | CUB official test (5,794) | outputs/test_evaluation/test_results.csv |
+| Ours: partial | Macro F1 (%) | 74.30 | CUB official test (5,794) | outputs/test_evaluation/test_results.csv |
+| Ours: finetune | Top-1 accuracy (%) | 75.99 | CUB official test (5,794) | outputs/test_evaluation/test_results.csv |
+| Ours: finetune | Top-5 accuracy (%) | 93.10 | CUB official test (5,794) | outputs/test_evaluation/test_results.csv |
+| Ours: finetune | Macro F1 (%) | 75.98 | CUB official test (5,794) | outputs/test_evaluation/test_results.csv |
 | Ours: scratch (ScratchCNN) | Top-1 accuracy (%) | 9.42 | shared validation split (1,200) | outputs/comparison/comparison_table.csv |
 | Ours: scratch (ScratchCNN) | Top-5 accuracy (%) | 26.25 | shared validation split (1,200) | outputs/comparison/comparison_table.csv |
 | Ours: scratch (ScratchCNN) | Macro F1 (%) | 7.76 | shared validation split (1,200) | outputs/comparison/comparison_table.csv |
@@ -26,21 +35,29 @@ Our classification and colorization numbers use the shared 1,200-image validatio
 
 | Method | Metric | Value | Evaluated on | Source |
 |---|---|---:|---|---|
-| Ours: Grayscale copy | PSNR (dB) | 21.63 | shared validation split (1,200) | outputs/colorization_l1_vs_mse/l1_vs_mse_metrics.csv |
-| Ours: Grayscale copy | MAE [0,1] | 0.0434 | shared validation split (1,200) | outputs/colorization_l1_vs_mse/l1_vs_mse_metrics.csv |
-| Ours: L1 | PSNR (dB) | 23.97 | shared validation split (1,200) | outputs/colorization_l1_vs_mse/l1_vs_mse_metrics.csv |
-| Ours: L1 | MAE [0,1] | 0.0346 | shared validation split (1,200) | outputs/colorization_l1_vs_mse/l1_vs_mse_metrics.csv |
-| Ours: MSE | PSNR (dB) | 23.96 | shared validation split (1,200) | outputs/colorization_l1_vs_mse/l1_vs_mse_metrics.csv |
-| Ours: MSE | MAE [0,1] | 0.0360 | shared validation split (1,200) | outputs/colorization_l1_vs_mse/l1_vs_mse_metrics.csv |
-| Zhang et al. 2016 | PSNR (dB) | 22.04 | ImageNet val, 1,000 images | ChromaGAN Table 2, arXiv:1907.09837 |
-| Iizuka et al. 2016 | PSNR (dB) | 23.69 | ImageNet val, 1,000 images | ChromaGAN Table 2, arXiv:1907.09837 |
-| Larsson et al. 2016 | PSNR (dB) | 24.93 | ImageNet val, 1,000 images | ChromaGAN Table 2, arXiv:1907.09837 |
-| ChromaGAN | PSNR (dB) | 24.98 | ImageNet val, 1,000 images | ChromaGAN Table 2, arXiv:1907.09837 |
+| Ours: Grayscale copy | MAE [0,1] | 0.042854 | CUB official test (5,794) | outputs/colorization/test/grayscale_baseline/evaluation_metrics.csv |
+| Ours: Grayscale copy | PSNR (dB) | 21.7642 | CUB official test (5,794) | outputs/colorization/test/grayscale_baseline/evaluation_metrics.csv |
+| Ours: L1 | MAE [0,1] | 0.034722 | CUB official test (5,794) | outputs/colorization_l1_vs_mse/l1/test/evaluation_metrics.csv |
+| Ours: L1 | PSNR (dB) | 23.9454 | CUB official test (5,794) | outputs/colorization_l1_vs_mse/l1/test/evaluation_metrics.csv |
+| Ours: MSE | MAE [0,1] | 0.036215 | CUB official test (5,794) | outputs/colorization_l1_vs_mse/mse/test/evaluation_metrics.csv |
+| Ours: MSE | PSNR (dB) | 23.9516 | CUB official test (5,794) | outputs/colorization_l1_vs_mse/mse/test/evaluation_metrics.csv |
+| Ours: Grayscale copy | PSNR (dB) | 21.6316 | shared validation split (1,200) | outputs/colorization_l1_vs_mse/l1_vs_mse_metrics.csv |
+| Ours: Grayscale copy | MAE [0,1] | 0.043450 | shared validation split (1,200) | outputs/colorization_l1_vs_mse/l1_vs_mse_metrics.csv |
+| Ours: L1 | PSNR (dB) | 23.9740 | shared validation split (1,200) | outputs/colorization_l1_vs_mse/l1_vs_mse_metrics.csv |
+| Ours: L1 | MAE [0,1] | 0.034587 | shared validation split (1,200) | outputs/colorization_l1_vs_mse/l1_vs_mse_metrics.csv |
+| Ours: MSE | PSNR (dB) | 23.9649 | shared validation split (1,200) | outputs/colorization_l1_vs_mse/l1_vs_mse_metrics.csv |
+| Ours: MSE | MAE [0,1] | 0.036010 | shared validation split (1,200) | outputs/colorization_l1_vs_mse/l1_vs_mse_metrics.csv |
+| Zhang et al. 2016 | PSNR (dB) | 22.0400 | ImageNet val, 1,000 images | ChromaGAN Table 2, arXiv:1907.09837 |
+| Iizuka et al. 2016 | PSNR (dB) | 23.6900 | ImageNet val, 1,000 images | ChromaGAN Table 2, arXiv:1907.09837 |
+| Larsson et al. 2016 | PSNR (dB) | 24.9300 | ImageNet val, 1,000 images | ChromaGAN Table 2, arXiv:1907.09837 |
+| ChromaGAN | PSNR (dB) | 24.9800 | ImageNet val, 1,000 images | ChromaGAN Table 2, arXiv:1907.09837 |
 
 ## Caption
 
 | Method | Metric | Value | Evaluated on | Source |
 |---|---|---:|---|---|
+| Ours: ResNet50-LSTM, beam search, k=3 | BLEU-4 | 66.67 | CUB official test (5,794) | outputs/captioning/test/evaluation_metrics.json |
+| Ours: ResNet50-LSTM, beam search, k=3 | ROUGE-L | 75.41 | CUB official test (5,794) | outputs/captioning/test/evaluation_metrics.json |
 | Ours: ResNet50-LSTM, greedy | BLEU-4 | 49.68 | shared validation split (1,200) | outputs/captioning/evaluation_metrics.json |
 | Ours: ResNet50-LSTM, greedy | ROUGE-L | 63.27 | shared validation split (1,200) | outputs/captioning/evaluation_metrics.json |
 | Ours: ResNet50-LSTM, beam search, k=3 | BLEU-4 | 65.52 | shared validation split (1,200) | outputs/captioning/evaluation_metrics.json |

@@ -155,6 +155,23 @@ class ColorizationInferenceTests(unittest.TestCase):
 class CaptionInferenceTests(unittest.TestCase):
     """Member 3's vocabulary and decoder behind the shared ResNet-50 encoder, through the CLI."""
 
+    def test_caption_prediction_matches_padded_validation_input(self):
+        import torch
+        from PIL import Image
+        from src.data.caption_loaders import build_caption_transform
+        from src.inference.captioning import build_image_transform
+        from src.models.transfer_cnn import IMAGENET_MEAN, IMAGENET_STD
+
+        padding = (127 / 255 - torch.tensor(IMAGENET_MEAN)) / torch.tensor(IMAGENET_STD)
+        for size, mode in [((50, 100), "RGB"), ((100, 50), "L")]:
+            with self.subTest(size=size, mode=mode):
+                image = Image.new(mode, size, "white")
+                actual = build_image_transform()(image)
+                self.assertEqual(tuple(actual.shape), (3, 224, 224))
+                torch.testing.assert_close(actual, build_caption_transform()(image), rtol=0, atol=0)
+                torch.testing.assert_close(actual[:, 0, 0], padding)
+                self.assertTrue(torch.all(actual[:, 112, 112] > 0))
+
     def test_end_to_end_caption(self):
         import torch
         from PIL import Image
@@ -196,6 +213,25 @@ class CaptionInferenceTests(unittest.TestCase):
 
 
 class BenchmarkTests(unittest.TestCase):
+    def test_official_metrics_exclude_previews(self):
+        from src.benchmark import official_results
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            path = root / "captioning/test/evaluation_metrics.json"
+            path.parent.mkdir(parents=True)
+            for count in (5, 5794):
+                path.write_text(json.dumps(dict(model="LSTM", split="test", num_images=count,
+                                                best_method="beam3", bleu4=0.65, rouge_l=0.75)))
+                rows = official_results(root)
+                self.assertEqual([r[3] for r in rows], [] if count == 5 else [65, 75])
+
+    def test_official_exports_cover_all_tasks(self):
+        from src.benchmark import official_results
+        rows = official_results(Path("outputs"))
+        self.assertEqual({task: sum(r[0] == task for r in rows)
+                          for task in ("classification", "colorization", "caption")},
+                         {"classification": 9, "colorization": 6, "caption": 2})
+
     def test_benchmark_from_saved_outputs(self):
         from src.benchmark import write_benchmark
         with tempfile.TemporaryDirectory() as tmp:

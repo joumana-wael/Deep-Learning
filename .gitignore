@@ -34,3 +34,4 @@ outputs/**/*.pth
 
 # Local colorization backup
 backup/
+/outputs/demo/*_backup_*/

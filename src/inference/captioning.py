@@ -5,7 +5,7 @@ from pathlib import Path
 import torch
 
 from PIL import Image
-from torchvision import transforms
+from src.data.caption_loaders import build_caption_transform
 
 from src.models.transfer_cnn import load_transfer_model
 from src.models.caption_decoder import CaptionDecoder
@@ -110,19 +110,7 @@ def load_captioning_model(checkpoint_path, device="auto"):
 
 
 def build_image_transform():
-
-    return transforms.Compose([
-
-        transforms.Resize((224, 224)),
-
-        transforms.ToTensor(),
-
-        transforms.Normalize(
-            mean=[0.485, 0.456, 0.406],
-            std=[0.229, 0.224, 0.225]
-        )
-
-    ])
+    return build_caption_transform()
 
 
 @torch.inference_mode()

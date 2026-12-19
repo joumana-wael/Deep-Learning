@@ -11,7 +11,7 @@ Run in an Anaconda/Miniconda terminal. If the repository is already cloned, open
 ```bash
 git clone https://github.com/joumana-wael/Deep-Learning.git
 cd Deep-Learning
-conda create -n dl-project python=3.11 -y
+conda create -n dl-project python=3.12 -y
 conda activate dl-project
 python -m pip install --upgrade pip
 ```
@@ -19,17 +19,18 @@ python -m pip install --upgrade pip
 For a local CPU environment:
 
 ```bash
-python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
-python -m pip install datasets pillow numpy pandas scipy scikit-learn matplotlib seaborn tqdm mlflow pyyaml grad-cam jupyter ipykernel
+python -m pip install torch==2.11.0 torchvision==0.26.0 --index-url https://download.pytorch.org/whl/cpu
+python -m pip install -r requirements.txt
+python -m pip check
 ```
 
-Alternatively, after installing PyTorch for your hardware, install everything else with `python -m pip install -r requirements.txt`.
+The requirements include `nltk` and `rouge-score` for caption evaluation.
 
 For an NVIDIA GPU, use the matching installation command from the [official PyTorch installer](https://pytorch.org/get-started/locally/) instead of the CPU command. In Colab or Kaggle, enable a GPU runtime and check the existing PyTorch installation before replacing it. Internet access is needed for the first dataset and pretrained-weight downloads.
 
  Check the selected environment:
 ```bash
-python -c "import sys, torch, torchvision, datasets; print(sys.executable); print('PyTorch:', torch.__version__); print('CUDA available:', torch.cuda.is_available())"
+python -c "import sys, torch, torchvision, datasets, nltk, rouge_score; print(sys.executable); print('PyTorch:', torch.__version__); print('CUDA available:', torch.cuda.is_available())"
 ```
 
 These are dependency installation instructions, not a pinned reproduction of the original GPU environments. After validating your environment, record its packages with `python -m pip freeze > environment-freeze.txt`. Exact results may vary across hardware and library versions.
@@ -59,7 +60,7 @@ tests/test_integration.py  Offline integration tests for the CLI, all three task
 
 ## 3. Dataset and shared split
 
-The loader downloads/caches [Multimodal-Fatima/CUB_train](https://huggingface.co/datasets/Multimodal-Fatima/CUB_train). It contains 5,994 images, 200 species and 10 caption entries per image. The [official test partition](https://huggingface.co/datasets/Multimodal-Fatima/CUB_test) contains 5,794 images and is reserved for final evaluation.
+The loader downloads/caches [Multimodal-Fatima/CUB_train](https://huggingface.co/datasets/Multimodal-Fatima/CUB_train). It contains 5,994 images, 200 species and 10 caption entries per image. The [official test partition](https://huggingface.co/datasets/Multimodal-Fatima/CUB_test) contains 5,794 images and was used for final evaluation after model selection.
 
 Use the committed `data/splits/cub_classification_split.csv`:
 
@@ -294,15 +295,22 @@ The importer verifies MLflow metrics against their sources and reuses identical 
 Captioning connects the frozen Phase 1 ResNet-50 encoder (2,048-d pooled features) to an LSTM decoder (embedding 256, hidden 512, vocabulary of 1,134 words) trained on `data/processed/captions_official_train.jsonl`. It uses the same shared split, so captions are scored on the same 1,200 validation images as the other tasks.
 
 ```bash
-# Fresh LSTM training only, with min_word_freq 5
-python -m src.data.build_vocabulary --output outputs/captioning/vocab.json
-python -m src.main train    --task caption --config configs/captioning.yaml
-python -m src.main evaluate --task caption --config configs/captioning_eval.yaml
+# Fresh training only. Use a new output directory for each run.
+python -m src.data.build_vocabulary
+python -m src.main train --task caption --config configs/captioning.yaml --output-dir outputs/captioning_new
+python -m src.main evaluate --task caption --config configs/captioning_eval.yaml --checkpoint outputs/captioning_new/best_caption_model.pth --output-dir outputs/captioning_new
+
+# Shared checkpoint. Skip the training steps above when using this model.
+python -m src.main evaluate --task caption --config configs/captioning_eval.yaml --output-dir outputs/caption_check
 python -m src.main predict  --task caption --image path/to/bird.jpg --checkpoint outputs/captioning
 python -m src.main predict  --task caption --image path/to/bird.jpg --checkpoint outputs/captioning --decoding greedy
 ```
 
-Place the caption weights at `outputs/captioning/best_caption_model.pth`, next to the exact `vocab.json` they were trained with (both are needed for inference). The fine-tuned encoder must be in `outputs/transfer_resnet50_finetune/`. `--checkpoint` accepts the run directory or the `.pth` file. `--decoding` is `greedy`, `beam3` (default) or `beam5`. Evaluation writes `evaluation_metrics.json` and `generation_comparison.csv`; `python -m src.evaluation.visualize_captioning` draws the figures in `outputs/captioning/figures/`.
+Fresh training reads `data/processed/vocabulary.json` from the vocabulary builder and saves a matching `vocab.json` in the new run folder. Keep the original vocabulary with each checkpoint.
+
+For the shared model, put `best_caption_model.pth` and its matching `vocab.json` in `outputs/captioning/`. The encoder needs `best_model.pth` and `model_config.json` in `outputs/transfer_resnet50_finetune/`. Prediction accepts a directory or checkpoint file. Evaluation requires the file path. Both use RGB conversion, proportional resizing, gray padding to 224 × 224 and ImageNet normalization. Prediction defaults to `beam3` and also accepts `greedy` or `beam5`.
+
+Evaluation writes `evaluation_metrics.json`, `generation_comparison.csv` and `generated_captions.csv`. For a quick check, append `--limit 5` and use a separate output directory. To recreate the archived figures, copy the full 1,200-image `generated_captions.csv` from the shared model evaluation into `outputs/captioning/` alongside the matching metrics and history, then run `python -m src.evaluation.visualize_captioning`.
 
 For final evaluation on all 5,794 official CUB test images, run the following from the repository root. Beam size 3 was selected by validation BLEU-4. Test metrics and predictions go to `outputs/captioning/test/`. Adding `--limit 32` writes a preview to `outputs/captioning/test_preview/`.
 
@@ -320,23 +328,48 @@ Results on the 1,200-image validation split (`outputs/captioning/evaluation_metr
 
 Beam search adds about 16 BLEU-4 points over greedy decoding. Going from k = 3 to k = 5 changes nothing measurable while taking 60% longer, so k = 3 is the default.
 
-## 13. Benchmark against published results
+## 13. Demonstration, official tests and benchmarking
+
+Download [Final Models](https://drive.google.com/drive/folders/1ANQlQYXVybqPZ5nx6vEDQaQza43cy9_K). Copy the fine-tuned classifier and matched L1 run folders under `outputs/`. Put the caption weights and matching vocabulary in `outputs/captioning/` as described above.
+
+### End-to-end demo
+
+Run from the repository root. Both examples are validation images. The classifier and captioner receive RGB. The colorizer receives grayscale. The command saves a comparison in `outputs/demo/<image stem>/`. Omit `--show` on a headless machine.
+
+```bash
+python -m src.demo --image demo/Palm_Warbler_0060_168686.png --show
+python -m src.demo --image demo/Black_Footed_Albatross_0009_34.png --show
+```
+
+### Official CUB test results
+
+We selected checkpoints and beam width on 1,200 validation images, then evaluated on 5,794 official test images.
+
+| Selected model | Official test scores |
+|---|---|
+| Fully fine-tuned ResNet-50 | Top-1 75.99%, Top-5 93.10%, macro F1 75.98% |
+| L1 colorizer, epoch 17 | MAE 0.034722, PSNR 23.9454 dB |
+| LSTM, epoch 9, beam 3 | BLEU-4 66.67, ROUGE-L 75.41 (0–100) |
+
+To reproduce the three classifier rows, also place the frozen and partial weights and configs in the corresponding folders. The second colorization command requires the MSE checkpoint. The following commands regenerate saved test files. Use separate output directories for exploratory runs.
+
+```bash
+python -m src.evaluation.evaluate_test --split test --run frozen=outputs/transfer_resnet50_frozen --run partial=outputs/transfer_resnet50_partial --run finetune=outputs/transfer_resnet50_finetune
+python -m src.evaluate_colorization --split test --checkpoint outputs/colorization_l1_20ep/best_colorization_model.pth --output-dir outputs/colorization_l1_vs_mse/l1
+python -m src.evaluate_colorization --split test --checkpoint outputs/colorization_mse_20ep/best_colorization_model.pth --output-dir outputs/colorization_l1_vs_mse/mse
+python -m src.evaluate_colorization --split test --grayscale-baseline
+python -m src.evaluation.evaluate_captioning --split test --checkpoint outputs/captioning/best_caption_model.pth
+```
+
+### Benchmark from saved results
 
 ```bash
 python -m src.main benchmark
 ```
 
-Writes `outputs/benchmark/benchmark.md` and `benchmark.csv`, comparing our classification, colorization and captioning numbers with published results. Our numbers come from the shared validation split; published ones use the official CUB test set or ImageNet, often with larger inputs and longer training, so treat the comparison as a sanity check rather than a ranking. Highlights:
+This offline command writes [Markdown](outputs/benchmark/benchmark.md) and [CSV](outputs/benchmark/benchmark.csv) with separate test, validation and published rows. It reads the classifier test table, the three individual colorization test CSVs and the caption test JSON. A new individual colorization evaluation does not overwrite the comparison table. Only beam 3 was evaluated on test. Greedy and beam 5 scores are validation only.
 
-| Task | Ours | Published |
-|---|---|---|
-| Classification, Top-1 | 74.33% (ResNet-50 fine-tuned) | 81.7–84.5% (ResNet-50 fine-tuned), 87.5% (CIN) |
-| Colorization, PSNR | 23.97 dB (L1) | 22.04 dB (Zhang et al.) – 24.98 dB (ChromaGAN) |
-| Captioning, BLEU-4 / ROUGE-L | 65.52 / 74.39 (LSTM, beam 3) | 42.1 / 59.6 (CUB-only), 59.0 / 69.7 (COCO pre-trained) |
-
-Our caption scores are higher than the published ones, but they are not a like-for-like win: they are measured on our validation split, against every reference caption of each image, with our own tokenisation (NLTK corpus BLEU, `rouge-score` ROUGE-L), whereas the published numbers come from the official test set. The benchmark reports every decoding method so the gap from greedy to beam search is visible.
-
-Rerun the command after new evaluations; it picks up the latest metric files.
+Published CUB classification results use different training protocols. ImageNet colorization scores average per-image PSNR, while we pool RGB errors across CUB images including padding. Published caption reference selection and tokenization may differ. These differences limit direct comparisons.
 
 ## 14. Reproducibility and tests
 

@@ -9,6 +9,13 @@ from src.data.caption_dataset import CUBCaptionDataset
 from src.data.transforms import build_classification_transform
 
 
+def build_caption_transform():
+    """Keep encoder inputs identical for training, evaluation and prediction."""
+    return build_classification_transform(
+        training=False, mean=IMAGENET_MEAN, std=IMAGENET_STD
+    )
+
+
 def caption_collate_fn(batch, pad_idx):
 
     images = torch.stack([
@@ -53,11 +60,7 @@ def build_caption_dataloaders(
     seed=42
 ):
 
-    transform = build_classification_transform(
-    training=False,
-    mean=IMAGENET_MEAN,
-    std=IMAGENET_STD
-)
+    transform = build_caption_transform()
 
     train_dataset = CUBCaptionDataset(
         source_dataset=source_dataset,

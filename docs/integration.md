@@ -30,9 +30,11 @@ python -m src.main predict  --task colorization --image path/to/bird.jpg --check
 
 # Captioning (frozen Phase 1 ResNet-50 encoder + LSTM decoder)
 # Fresh LSTM training only, with min_word_freq 5
-python -m src.data.build_vocabulary --output outputs/captioning/vocab.json
-python -m src.main train    --task caption --config configs/captioning.yaml
-python -m src.main evaluate --task caption --config configs/captioning_eval.yaml
+python -m src.data.build_vocabulary
+python -m src.main train --task caption --config configs/captioning.yaml --output-dir outputs/captioning_new
+python -m src.main evaluate --task caption --config configs/captioning_eval.yaml --checkpoint outputs/captioning_new/best_caption_model.pth --output-dir outputs/captioning_new
+# Evaluate the downloaded model separately from archived results
+python -m src.main evaluate --task caption --config configs/captioning_eval.yaml --output-dir outputs/caption_check
 # For inference, use the exact vocab.json shipped with best_caption_model.pth
 python -m src.main predict  --task caption --image path/to/bird.jpg --checkpoint outputs/captioning
 python -m src.main predict  --task caption --image path/to/bird.jpg --checkpoint outputs/captioning --decoding greedy
@@ -45,12 +47,17 @@ Colorization training needs the fine-tuned classification run (`model_config.jso
 as its encoder. Colorization prediction needs only the colorization checkpoint, which stores the
 encoder configuration, and writes a 224 x 224 RGB image.
 
+The vocabulary builder writes `data/processed/vocabulary.json`. Training reads it and saves
+`vocab.json` in the new run folder. Skip both steps for downloaded weights. Evaluation takes
+a checkpoint file. Prediction and evaluation share aspect-preserving resize, gray padding
+to 224 × 224 and ImageNet normalization.
+
 Caption prediction needs `best_caption_model.pth` and its `vocab.json` in the same folder, plus the
 fine-tuned encoder in `outputs/transfer_resnet50_finetune/`. `--checkpoint` takes the folder or the
 `.pth` file. `--decoding` chooses `greedy`, `beam3` (default, best BLEU-4 on validation) or `beam5`;
 the JSON output records which one was used.
 
-Install dependencies with `python -m pip install -r requirements.txt` after installing PyTorch for your hardware.
+Follow the [environment setup](../README.md#1-clone-and-set-up-the-environment) for the CPU version pair or a matching GPU build. Then install `requirements.txt` and run the import check before evaluation.
 
 ## Configuration files
 
@@ -110,7 +117,7 @@ evaluated on the same 1,200 validation images.
 
 ## Results summary
 
-All on the shared 1,200-image validation split. Full tables with published numbers are in
+The table below reports validation scores on 1,200 images. On the separate 5,794-image official test set, the selected classifier reached 75.99% Top-1, the L1 colorizer achieved 0.034722 MAE and 23.9454 dB PSNR, and beam 3 scored 66.67 BLEU-4 and 75.41 ROUGE-L. See [official evaluation commands](../README.md#official-cub-test-results). Full tables with published numbers are in
 `outputs/benchmark/benchmark.md` (`python -m src.main benchmark`).
 
 | Task | Model | Result |

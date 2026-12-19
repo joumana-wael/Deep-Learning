@@ -1,0 +1,5 @@
+Metric,Value
+MAE,0.03458658488699638
+PSNR,23.974018096923828
+Validation Images,1200
+Best Checkpoint Epoch,17
