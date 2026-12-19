@@ -1,0 +1,26 @@
+{
+    "model": "ResNet50-LSTM",
+    "split": "test",
+    "checkpoint_epoch": 9,
+    "best_method": "beam3",
+    "bleu1": 0.9034250017950743,
+    "bleu2": 0.8239983344729329,
+    "bleu3": 0.7435886279019481,
+    "bleu4": 0.666711197230411,
+    "rouge_l": 0.7540718929306852,
+    "num_images": 5794,
+    "experiments": [
+        {
+            "bleu1": 0.9034250017950743,
+            "bleu2": 0.8239983344729329,
+            "bleu3": 0.7435886279019481,
+            "bleu4": 0.666711197230411,
+            "rouge_l": 0.7540718929306852,
+            "average_caption_length": 12.018467380048326,
+            "num_images": 5794,
+            "method": "beam3",
+            "beam_size": 3,
+            "average_decoding_time_ms": 21.681105919854755
+        }
+    ]
+}
