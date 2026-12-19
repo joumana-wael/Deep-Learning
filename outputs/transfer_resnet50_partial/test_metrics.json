@@ -1,0 +1,12 @@
+{
+  "dataset": "Multimodal-Fatima/CUB_test",
+  "split": "test",
+  "name": "partial",
+  "run_dir": "outputs/transfer_resnet50_partial",
+  "kind": "transfer",
+  "images": 5794,
+  "top1": 74.37003797031412,
+  "top5": 92.44045564376941,
+  "macro_f1": 74.30251836776733,
+  "validation_top1": 72.25
+}

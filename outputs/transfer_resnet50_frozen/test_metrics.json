@@ -1,0 +1,12 @@
+{
+  "dataset": "Multimodal-Fatima/CUB_test",
+  "split": "test",
+  "name": "frozen",
+  "run_dir": "outputs/transfer_resnet50_frozen",
+  "kind": "transfer",
+  "images": 5794,
+  "top1": 57.54228512254056,
+  "top5": 85.74387297204004,
+  "macro_f1": 57.52019286155701,
+  "validation_top1": 58.25
+}
