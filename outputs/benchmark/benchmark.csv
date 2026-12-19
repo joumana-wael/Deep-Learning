@@ -1,4 +1,21 @@
 task,metric,method,value,evaluated_on,source,origin
+classification,top1,Ours: frozen,57.54228512254056,"CUB official test (5,794)",outputs/test_evaluation/test_results.csv,ours
+classification,top5,Ours: frozen,85.74387297204004,"CUB official test (5,794)",outputs/test_evaluation/test_results.csv,ours
+classification,macro_f1,Ours: frozen,57.52019286155701,"CUB official test (5,794)",outputs/test_evaluation/test_results.csv,ours
+classification,top1,Ours: partial,74.37003797031412,"CUB official test (5,794)",outputs/test_evaluation/test_results.csv,ours
+classification,top5,Ours: partial,92.44045564376941,"CUB official test (5,794)",outputs/test_evaluation/test_results.csv,ours
+classification,macro_f1,Ours: partial,74.30251836776733,"CUB official test (5,794)",outputs/test_evaluation/test_results.csv,ours
+classification,top1,Ours: finetune,75.99240593717639,"CUB official test (5,794)",outputs/test_evaluation/test_results.csv,ours
+classification,top5,Ours: finetune,93.09630652399034,"CUB official test (5,794)",outputs/test_evaluation/test_results.csv,ours
+classification,macro_f1,Ours: finetune,75.97714066505432,"CUB official test (5,794)",outputs/test_evaluation/test_results.csv,ours
+colorization,mae,Ours: Grayscale copy,0.04285360215523193,"CUB official test (5,794)",outputs/colorization/test/grayscale_baseline/evaluation_metrics.csv,ours
+colorization,psnr,Ours: Grayscale copy,21.764161586761475,"CUB official test (5,794)",outputs/colorization/test/grayscale_baseline/evaluation_metrics.csv,ours
+colorization,mae,Ours: L1,0.03472218184821274,"CUB official test (5,794)",outputs/colorization_l1_vs_mse/l1/test/evaluation_metrics.csv,ours
+colorization,psnr,Ours: L1,23.945374488830566,"CUB official test (5,794)",outputs/colorization_l1_vs_mse/l1/test/evaluation_metrics.csv,ours
+colorization,mae,Ours: MSE,0.03621514726609829,"CUB official test (5,794)",outputs/colorization_l1_vs_mse/mse/test/evaluation_metrics.csv,ours
+colorization,psnr,Ours: MSE,23.95158052444458,"CUB official test (5,794)",outputs/colorization_l1_vs_mse/mse/test/evaluation_metrics.csv,ours
+caption,bleu4,"Ours: ResNet50-LSTM, beam search, k=3",66.6711197230411,"CUB official test (5,794)",outputs/captioning/test/evaluation_metrics.json,ours
+caption,rouge_l,"Ours: ResNet50-LSTM, beam search, k=3",75.40718929306853,"CUB official test (5,794)",outputs/captioning/test/evaluation_metrics.json,ours
 classification,top1,Ours: scratch (ScratchCNN),9.416666666666666,"shared validation split (1,200)",outputs/comparison/comparison_table.csv,ours
 classification,top5,Ours: scratch (ScratchCNN),26.25,"shared validation split (1,200)",outputs/comparison/comparison_table.csv,ours
 classification,macro_f1,Ours: scratch (ScratchCNN),7.758072018623352,"shared validation split (1,200)",outputs/comparison/comparison_table.csv,ours
