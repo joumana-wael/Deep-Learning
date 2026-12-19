@@ -14,6 +14,10 @@ from nltk.translate.bleu_score import corpus_bleu
 from rouge_score import rouge_scorer
 from tqdm import tqdm
 
+from src.data.captions import preprocess_description
+from src.data.transforms import build_classification_transform
+from src.data.vocabulary import tokenize
+from src.models.transfer_cnn import IMAGENET_MEAN, IMAGENET_STD
 from src.data.caption_loaders import build_caption_dataloaders
 
 from src.inference.captioning import (
@@ -93,6 +97,30 @@ def synchronize(device):
         torch.cuda.synchronize(device)
 
 
+def build_test_loader(batch_size):
+    dataset = load_dataset("Multimodal-Fatima/CUB_test", split="test")
+    dataset = dataset.select_columns(["image", "description", "file_name"])
+    transform = build_classification_transform(
+        training=False, mean=IMAGENET_MEAN, std=IMAGENET_STD
+    )
+
+    def collate(rows):
+        references = []
+        for row in rows:
+            captions = preprocess_description(row["description"])["captions"]
+            valid = [caption for caption in captions if tokenize(caption)]
+            if not valid:
+                raise ValueError(f"Missing references for {row['file_name']}")
+            references.append(valid)
+        return {
+            "images": torch.stack([transform(row["image"].convert("RGB")) for row in rows]),
+            "file_names": [row["file_name"] for row in rows],
+            "references": references,
+        }
+
+    return torch.utils.data.DataLoader(dataset, batch_size=batch_size, collate_fn=collate)
+
+
 def parse_args():
 
     parser = argparse.ArgumentParser()
@@ -104,7 +132,7 @@ def parse_args():
 
     parser.add_argument(
         "--output-dir",
-        default="outputs/captioning"
+        default=None
     )
 
     parser.add_argument(
@@ -128,10 +156,14 @@ def parse_args():
         "--methods",
         nargs="+",
         choices=["greedy", "beam3", "beam5"],
-        default=["greedy", "beam3", "beam5"]
+        default=None
     )
 
-    return parser.parse_args()
+    parser.add_argument("--split", choices=["validation", "test"], default="validation")
+    args = parser.parse_args()
+    if args.methods is None:
+        args.methods = ["beam3"] if args.split == "test" else ["greedy", "beam3", "beam5"]
+    return args
 
 
 @torch.inference_mode()
@@ -144,7 +176,9 @@ def main():
 
     device = resolve_device(args.device)
 
-    output_dir = Path(args.output_dir)
+    output_dir = Path(args.output_dir or "outputs/captioning")
+    if args.split == "test":
+        output_dir /= "test" if args.limit is None else "test_preview"
     output_dir.mkdir(parents=True, exist_ok=True)
 
     print("=" * 60)
@@ -162,34 +196,37 @@ def main():
     print("Checkpoint epoch:", checkpoint["epoch"])
     print("Validation loss:", checkpoint["best_validation_loss"])
 
-    dataset = load_dataset(
-        config.get(
-            "dataset_name",
-            "Multimodal-Fatima/CUB_train"
-        ),
-        split="train"
-    )
-
     max_length = config.get("max_caption_length", 30)
 
-    loaders = build_caption_dataloaders(
-        source_dataset=dataset,
-        vocabulary=vocabulary,
-        split_csv=config.get(
-            "split_csv",
-            "data/splits/cub_classification_split.csv"
-        ),
-        captions_path=config.get(
-            "captions_path",
-            "data/processed/captions_official_train.jsonl"
-        ),
-        batch_size=args.batch_size,
-        max_length=max_length,
-        num_workers=0,
-        seed=config.get("seed", 42)
-    )
+    if args.split == "test":
+        loader = build_test_loader(args.batch_size)
+    else:
+        dataset = load_dataset(
+            config.get(
+                "dataset_name",
+                "Multimodal-Fatima/CUB_train"
+            ),
+            split="train"
+        )
 
-    loader = loaders["validation_generation"]
+        loaders = build_caption_dataloaders(
+            source_dataset=dataset,
+            vocabulary=vocabulary,
+            split_csv=config.get(
+                "split_csv",
+                "data/splits/cub_classification_split.csv"
+            ),
+            captions_path=config.get(
+                "captions_path",
+                "data/processed/captions_official_train.jsonl"
+            ),
+            batch_size=args.batch_size,
+            max_length=max_length,
+            num_workers=0,
+            seed=config.get("seed", 42)
+        )
+
+        loader = loaders["validation_generation"]
 
     configurations = {
         "greedy": ("greedy", 1),
@@ -257,13 +294,14 @@ def main():
         file_names.extend(current_names)
 
     assert len(set(file_names)) == len(file_names), (
-        "Validation generation must contain one entry per image."
+        "Caption generation must contain one entry per image."
     )
 
     if args.limit is None:
 
-        assert len(file_names) == 1200, (
-            f"Expected 1200 images, received {len(file_names)}"
+        expected = 5794 if args.split == "test" else 1200
+        assert len(file_names) == expected, (
+            f"Expected {expected} images, received {len(file_names)}"
         )
 
     comparison = []
@@ -298,7 +336,7 @@ def main():
 
     metrics = {
         "model": "ResNet50-LSTM",
-        "split": "validation",
+        "split": args.split,
         "checkpoint_epoch": checkpoint["epoch"],
         "best_method": best["method"],
         "bleu1": best["bleu1"],
