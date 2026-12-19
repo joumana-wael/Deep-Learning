@@ -7,6 +7,7 @@ import torch
 from torch.utils.data import DataLoader
 from datasets import load_dataset
 
+from src.inference.colorization import load_colorizer
 from src.models.colorization import load_colorization_model
 from src.models.colorization_dataset import CUBColorizationDataset
 
@@ -67,55 +68,56 @@ def main():
     parser.add_argument("--batch-size", type=int, default=8)
     parser.add_argument("--num-workers", type=int, default=0)
 
+    parser.add_argument("--split", choices=["validation", "test"], default="validation")
+    parser.add_argument("--grayscale-baseline", action="store_true")
     args = parser.parse_args()
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     print("Using device:", device)
 
-    model, _ = load_colorization_model(
-        args.checkpoint_dir,
-        device=device
-    )
+    if args.grayscale_baseline:
+        # A single channel broadcasts across R, G and B in evaluate().
+        model = torch.nn.Identity()
+        epoch = "N/A"
+    elif args.split == "test":
+        # The full checkpoint includes the frozen encoder and its configuration.
+        model, epoch = load_colorizer(args.checkpoint, device=device)
+        print("Loaded best checkpoint from epoch:", epoch)
+    else:
+        checkpoint = torch.load(args.checkpoint, map_location="cpu", weights_only=True)
+        model, _ = load_colorization_model(args.checkpoint_dir, device=device)
+        model.load_state_dict(checkpoint["model_state_dict"])
+        epoch = checkpoint["epoch"]
+        print("Loaded best checkpoint from epoch:", epoch)
+        del checkpoint
 
-    checkpoint = torch.load(
-        args.checkpoint,
-        map_location=device,
-        weights_only=True
-    )
-
-    model.load_state_dict(checkpoint["model_state_dict"])
-    model.eval()
-
-    print("Loaded best checkpoint from epoch:", checkpoint["epoch"])
-
-    print("\nLoading validation dataset...")
-
+    print("Loading dataset:", args.split)
+    source_split = "test" if args.split == "test" else "train"
     source_dataset = load_dataset(
-        "Multimodal-Fatima/CUB_train",
-        split="train"
+        f"Multimodal-Fatima/CUB_{source_split}", split=source_split
     )
 
-    validation_dataset = CUBColorizationDataset(
+    dataset = CUBColorizationDataset(
         source_dataset=source_dataset,
         split_csv=args.split_csv,
-        split="validation",
+        split=args.split,
         image_size=224,
         augment=False
     )
 
-    validation_loader = DataLoader(
-        validation_dataset,
+    loader = DataLoader(
+        dataset,
         batch_size=args.batch_size,
         shuffle=False,
         num_workers=args.num_workers,
         pin_memory=(device.type == "cuda")
     )
 
-    print("Validation images:", len(validation_dataset))
+    print(f"{args.split.title()} images:", len(dataset))
 
     print("\nEvaluating...")
 
-    mae, psnr = evaluate(model, validation_loader, device)
+    mae, psnr = evaluate(model, loader, device)
 
     print("\n========== COLORIZATION RESULTS ==========")
     print(f"MAE:  {mae:.6f}")
@@ -123,6 +125,10 @@ def main():
     print("==========================================")
 
     output_dir = Path(args.output_dir)
+    if args.split == "test":
+        output_dir /= "test"
+    if args.grayscale_baseline:
+        output_dir /= "grayscale_baseline"
     output_dir.mkdir(parents=True, exist_ok=True)
 
     results_file = output_dir / "evaluation_metrics.csv"
@@ -132,8 +138,8 @@ def main():
         writer.writerow(["Metric", "Value"])
         writer.writerow(["MAE", mae])
         writer.writerow(["PSNR", psnr])
-        writer.writerow(["Validation Images", len(validation_dataset)])
-        writer.writerow(["Best Checkpoint Epoch", checkpoint["epoch"]])
+        writer.writerow([f"{args.split.title()} Images", len(dataset)])
+        writer.writerow(["Best Checkpoint Epoch", epoch])
 
     print("\nResults saved to:", results_file)
 
